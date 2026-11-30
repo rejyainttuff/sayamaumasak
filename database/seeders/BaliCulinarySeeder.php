@@ -44,7 +44,7 @@ class BaliCulinarySeeder extends Seeder
                     'category' => 'Makanan Utama',
                     'origin_area' => 'Gilimanuk, Kabupaten Jembrana, Bali',
                     'short_description' => 'Ayam utuh dimasak perlahan dengan bumbu Bali yang kaya rempah hingga daging empuk dan bumbu meresap. Versi Gilimanuk dikenal dengan karakter rasa yang kuat dan cenderung pedas. Resep ini merupakan adaptasi rumahan dengan teknik ungkep : teknik tradisional dan racikan tiap keluarga/warung dapat berbeda.',
-                    'thumbnail' => null,
+                    'thumbnail' => 'Assets/images/foods/betutu.jpg',
                     'approval_status' => 'approved',
                 ],
                 'recipe' => [
@@ -92,8 +92,14 @@ class BaliCulinarySeeder extends Seeder
                 ],
                 'story' => [
                     'title' => 'Ayam Betutu: Dari Tradisi Memasak Bali hingga Identitas Gilimanuk',
-                    'thumbnail' => null,
-                    'gallery_images' => [],
+                    'thumbnail' => 'Assets/images/foods/betutu1.jpg',
+                    'gallery_images' => [
+                        'Assets/images/foods/betutu.jpg',
+                        'Assets/images/foods/betutu2.jpg',
+                        'Assets/images/foods/betutu3.jpg',
+                        'Assets/images/foods/betutu4.jpg',
+                        'Assets/images/foods/betutu5.jpg',
+                    ],
                     'video_url' => null,
                     'approval_status' => 'approved',
                     'content' => implode("\n\n", [
@@ -110,7 +116,7 @@ class BaliCulinarySeeder extends Seeder
                     'category' => 'Sate & Olahan Daging',
                     'origin_area' => 'Klungkung, Bali',
                     'short_description' => 'Sate lilit dibuat dari ikan yang dicincang atau dihaluskan, dicampur kelapa dan bumbu Bali, lalu dililitkan pada batang serai atau tusuk pipih. Sate lilit dikenal luas dalam tradisi kuliner Bali dan dapat dibuat dari beberapa jenis protein; versi ini menggunakan ikan laut.',
-                    'thumbnail' => null,
+                    'thumbnail' => 'Assets/images/foods/sate.jpg',
                     'approval_status' => 'approved',
                 ],
                 'recipe' => [
@@ -154,8 +160,15 @@ class BaliCulinarySeeder extends Seeder
                 ],
                 'story' => [
                     'title' => 'Sate Lilit: Teknik Mengolah Ikan dengan Bumbu dan Api',
-                    'thumbnail' => null,
-                    'gallery_images' => [],
+                    'thumbnail' => 'Assets/images/foods/sate3.jpg',
+                    'gallery_images' => [
+                        'Assets/images/foods/sate.jpg',
+                        'Assets/images/foods/sate1.jpg',
+                        'Assets/images/foods/sate2.jpg',
+                        'Assets/images/foods/sate4.jpg',
+                        'Assets/images/foods/sate5.jpg',
+                        'Assets/images/foods/sate3.jpg',
+                    ],
                     'video_url' => null,
                     'approval_status' => 'approved',
                     'content' => implode("\n\n", [
@@ -172,7 +185,7 @@ class BaliCulinarySeeder extends Seeder
                     'category' => 'Sayur & Pelengkap',
                     'origin_area' => 'Denpasar, Bali',
                     'short_description' => 'Lawar merupakan campuran daging, sayuran, kelapa, dan bumbu Bali yang dicincang serta diaduk hingga menyatu. Kuwir merujuk pada bebek entok/Muscovy duck. Resep ini menggunakan daging kuwir matang dan sayuran rebus agar lebih sesuai untuk pengolahan rumahan yang aman.',
-                    'thumbnail' => null,
+                    'thumbnail' => 'Assets/images/foods/kuwir1.webp',
                     'approval_status' => 'approved',
                 ],
                 'recipe' => [
@@ -218,8 +231,14 @@ class BaliCulinarySeeder extends Seeder
                 ],
                 'story' => [
                     'title' => 'Lawar Kuwir: Perpaduan Daging, Sayuran, Kelapa, dan Base Genep',
-                    'thumbnail' => null,
-                    'gallery_images' => [],
+                    'thumbnail' => 'Assets/images/foods/kuwir2.jpg',
+                    'gallery_images' => [
+                        'Assets/images/foods/kuwir.jpg',
+                        'Assets/images/foods/kuwir2.jpg',
+                        'Assets/images/foods/kuwir3.jpg',
+                        'Assets/images/foods/kuwir4.jpg',
+                        'Assets/images/foods/kuwir1.webp',
+                    ],
                     'video_url' => null,
                     'approval_status' => 'approved',
                     'content' => implode("\n\n", [
@@ -236,7 +255,7 @@ class BaliCulinarySeeder extends Seeder
                     'category' => 'Makanan utama / nasi bungkus',
                     'origin_area' => 'Denpasar, Bali',
                     'short_description' => 'Nasi jinggo adalah nasi bungkus porsi kecil yang lazim dibungkus daun pisang dan disajikan dengan lauk serta sambal. Isian yang umum dijumpai sekarang antara lain ayam suwir, mie goreng, tempe, dan sambal. Isi dan asal-usul nama memiliki beberapa versi; resep ini adalah versi rumahan dengan ayam suwir.',
-                    'thumbnail' => null,
+                    'thumbnail' => 'Assets/images/foods/jinggo.jpg',
                     'approval_status' => 'approved',
                 ],
                 'recipe' => [
@@ -283,8 +302,15 @@ class BaliCulinarySeeder extends Seeder
                 ],
                 'story' => [
                     'title' => 'Nasi Jinggo: Seporsi Nasi Kecil dan Cerita Kota yang Terus Berkembang',
-                    'thumbnail' => null,
-                    'gallery_images' => [],
+                    'thumbnail' => 'Assets/images/foods/jinggo1.jpg',
+                    'gallery_images' => [
+                        'Assets/images/foods/jinggo2.jpg',
+                        'Assets/images/foods/jinggo3.jpg',
+                        'Assets/images/foods/jinggo4.jpg',
+                        'Assets/images/foods/jinggo5.jpg',
+                        'Assets/images/foods/jinggo6.jpg',
+                        'Assets/images/foods/jinggo.jpg',
+                    ],
                     'video_url' => null,
                     'approval_status' => 'approved',
                     'content' => implode("\n\n", [
@@ -301,7 +327,7 @@ class BaliCulinarySeeder extends Seeder
                     'category' => 'Makanan Utama',
                     'origin_area' => 'Buleleng, Bali Utara',
                     'short_description' => 'Tipat Blayag adalah hidangan khas Buleleng yang menggunakan tipat berbentuk lonjong dari beras dan janur, disajikan dengan ayam berbumbu, urap sayur, kuah kuning kental, serta pelengkap seperti kacang atau kedelai goreng. Racikan pelengkap dapat berbeda antarpedagang dan keluarga.',
-                    'thumbnail' => null,
+                    'thumbnail' => 'Assets/images/foods/tipat.jpg',
                     'approval_status' => 'approved',
                 ],
                 'recipe' => [
@@ -351,9 +377,16 @@ class BaliCulinarySeeder extends Seeder
                     ],
                 ],
                 'story' => [
-                    'title' => 'Tipat Blayag: Jejak Tradisi Desa dan Sajian Khas Buleleng',
-                    'thumbnail' => null,
-                    'gallery_images' => [],
+                    'title' => 'Tipat Blayag: Jejak Tradisi Beras dan Sajian Khas Bali Utara',
+                    'thumbnail' => 'Assets/images/foods/tipat1.jpg',
+                    'gallery_images' => [
+                        'Assets/images/foods/tipat2.jpg',
+                        'Assets/images/foods/tipat3.jpg',
+                        'Assets/images/foods/tipat4.jpg',
+                        'Assets/images/foods/tipat5.jpg',
+                        'Assets/images/foods/tipat6.jpg',
+                        'Assets/images/foods/tipat.jpg',
+                    ],
                     'video_url' => null,
                     'approval_status' => 'approved',
                     'content' => implode("\n\n", [
@@ -370,7 +403,7 @@ class BaliCulinarySeeder extends Seeder
                     'category' => 'Minuman tradisional',
                     'origin_area' => 'Badung, Bali',
                     'short_description' => 'Es Daluman merupakan minuman tradisional Bali yang memadukan jeli hijau dari daun daluman (cincau hijau), santan, sirup gula aren atau gula merah, dan es. Daun diremas atau diolah hingga sari alaminya membentuk tekstur jeli setelah didiamkan.',
-                    'thumbnail' => null,
+                    'thumbnail' => 'Assets/images/foods/daluman.jpg',
                     'approval_status' => 'approved',
                 ],
                 'recipe' => [
@@ -404,9 +437,15 @@ class BaliCulinarySeeder extends Seeder
                     ],
                 ],
                 'story' => [
-                    'title' => 'Es Daluman: Dari Daun Hijau Menjadi Minuman Tradisional Penyegar',
-                    'thumbnail' => null,
-                    'gallery_images' => [],
+                    'title' => 'Es Daluman: Dari Daun Hijau Menjadi Minuman Tradisional Bali',
+                    'thumbnail' => 'Assets/images/foods/daluman3.jpg',
+                    'gallery_images' => [
+                        'Assets/images/foods/daluman1.jpg',
+                        'Assets/images/foods/daluman2.jpg',
+                        'Assets/images/foods/daluman4.jpg',
+                        'Assets/images/foods/daluman5.jpg',
+                        'Assets/images/foods/daluman.jpg',
+                    ],
                     'video_url' => null,
                     'approval_status' => 'approved',
                     'content' => implode("\n\n", [
