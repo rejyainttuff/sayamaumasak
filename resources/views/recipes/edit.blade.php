@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Edit Resep — '.$recipe->title.' | Bali Culinary')
+@section('title', 'Edit Resep: '.$recipe->title.' | Bali Culinary')
 
 @section('content')
     <header class="bali-hero hero-create">
@@ -9,7 +9,15 @@
                 <h1>Edit Resep<br><span class="accent">{{ $recipe->title }}</span></h1>
                 <p>Perbarui informasi resep, bahan, langkah memasak, atau foto makanan tanpa kehilangan data yang sudah tersimpan.</p>
                 <div class="bali-hero-actions">
-                    <a href="{{ auth()->user()?->isAdmin() ? route('admin.recipes.approvals') : route('recipes.index') }}" class="pill-tag">&larr; Kembali</a>
+                    @php
+                        $backUrl = (auth()->user()?->isAdmin() || auth()->user()?->isHelper())
+                            ? route('admin.recipes.approvals')
+                            : route('submissions.index');
+                        $backLabel = (auth()->user()?->isAdmin() || auth()->user()?->isHelper())
+                            ? 'Kembali ke Persetujuan Resep'
+                            : 'Kembali ke Kiriman Saya';
+                    @endphp
+                    <a href="{{ $backUrl }}" class="pill-tag">&larr; {{ $backLabel }}</a>
                 </div>
             </div>
         </div>
@@ -52,12 +60,20 @@
                     </div>
                 </aside>
 
-                <div class="share-form-card">
-                    <h2>Formulir Edit Resep</h2>
+                <div class="share-form-card recipe-edit-form-card">
+                    <div class="recipe-edit-form-head">
+                        <div>
+                            <h2 style="margin: 0;">Formulir Edit Resep</h2>
+                            <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">Lengkapi atau rapikan detail resep, daftar bahan, dan langkah memasak di bawah ini.</p>
+                        </div>
+                        <span class="status-pill {{ $recipe->approval_status ?? 'pending' }}">{{ ucfirst($recipe->approval_status ?? 'pending') }}</span>
+                    </div>
 
                     <form action="{{ route('recipes.update', $recipe) }}" method="POST" enctype="multipart/form-data">
                         @csrf
                         @method('PUT')
+
+                        <div class="recipe-edit-section-label">Informasi Dasar Resep</div>
 
                         <div class="form-grid-2">
                             <div class="form-group">
@@ -202,18 +218,18 @@
                             </div>
                         </div>
 
-                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                            @if (auth()->user()?->isAdmin())
-                                <button type="submit" class="btn-terracotta rect">Simpan Perubahan Resep</button>
+                        <div class="recipe-edit-actions">
+                            @if (auth()->user()?->isAdmin() || auth()->user()?->isHelper())
+                                <button type="submit" class="btn-terracotta rect profile-edit-btn">Simpan Perubahan Resep</button>
                             @else
                                 @if (in_array($recipe->approval_status, ['draft', 'rejected'], true))
-                                    <button type="submit" name="submission_action" value="save_draft" class="btn-white">Simpan sebagai Draft</button>
+                                    <button type="submit" name="submission_action" value="save_draft" class="btn-white profile-edit-btn">Simpan sebagai Draft</button>
                                 @endif
-                                <button type="submit" name="submission_action" value="resubmit" class="btn-terracotta rect">
+                                <button type="submit" name="submission_action" value="resubmit" class="btn-terracotta rect profile-edit-btn">
                                     {{ $recipe->isRejected() ? 'Kirim Ulang Setelah Revisi' : 'Simpan Revisi' }}
                                 </button>
                             @endif
-                            <a href="{{ auth()->user()?->isAdmin() ? route('admin.recipes.approvals') : route('submissions.index') }}" class="btn-white">Batal</a>
+                            <a href="{{ $backUrl }}" class="btn-white profile-edit-btn">Batal</a>
                         </div>
                     </form>
                 </div>

@@ -1,10 +1,18 @@
 @extends('layouts.app')
 
-@section('title', 'Beranda — Bali Culinary Guide | Dari Rasa Ke Hati')
+@section('title', 'Beranda | Bali Culinary Guide')
 
 @section('content')
-    {{-- Hero Banner inspired by beranda-referensi.png --}}
-    <header class="bali-hero hero-home hero-fixed-bg">
+    <header class="bali-hero hero-beranda hero-beranda-main">
+        <img
+            src="{{ asset('Assets/images/banner-beranda.png') }}"
+            alt=""
+            width="1536"
+            height="1024"
+            fetchpriority="high"
+            decoding="sync"
+            class="hero-beranda-bg-img"
+        >
         <div class="bali-hero-inner">
             <div class="bali-hero-content">
                 <span class="editorial-kicker">Panduan Kuliner Tradisional Pulau Dewata</span>
@@ -27,7 +35,7 @@
                         <span class="starburst-icon" aria-hidden="true">&#9733;</span>
                         <div>
                             <h2 class="section-heading" style="margin: 0;">Lagi Populer</h2>
-                            <p style="margin: 2px 0 0; font-size: 13px; color: var(--muted);">Rasakan kelezatan kuliner Bali pilihan yang berganti secara dinamis</p>
+                            <p style="margin: 2px 0 0; font-size: 13px; color: var(--muted);">Pilihan masakan khas Bali yang selalu berganti untuk menginspirasi dapurmu.</p>
                         </div>
                     </div>
 
@@ -37,7 +45,7 @@
                                 <article class="beranda-popular-card">
                                     <div class="beranda-popular-thumb">
                                         @if (! empty($item['image']) && file_exists(public_path(ltrim($item['image'], '/'))))
-                                            <img src="{{ asset(ltrim($item['image'], '/')) }}" alt="{{ $item['name'] }}" loading="lazy">
+                                            <img src="{{ asset(ltrim($item['image'], '/')) }}" alt="{{ $item['name'] }}" width="96" height="96" loading="lazy">
                                         @else
                                             <span>{{ Str::limit($item['name'], 12, '') }}</span>
                                         @endif
@@ -88,7 +96,7 @@
 
                             @if ($photoOfTheDay)
                                 <div class="beranda-photo-frame">
-                                    <img src="{{ $photoOfTheDay['url'] }}" alt="{{ $photoOfTheDay['title'] }}" loading="lazy">
+                                    <img src="{{ $photoOfTheDay['url'] }}" alt="{{ $photoOfTheDay['title'] }}" width="640" height="400" loading="lazy">
                                 </div>
                                 <div class="beranda-photo-caption">
                                     <strong>{{ $photoOfTheDay['title'] }}</strong>
@@ -120,7 +128,7 @@
                             <article class="explore-recipe-item">
                                 <div class="explore-item-media">
                                     @if (! empty($rec['image']) && file_exists(public_path(ltrim($rec['image'], '/'))))
-                                        <img src="{{ asset(ltrim($rec['image'], '/')) }}" alt="{{ $rec['name'] }}" loading="lazy">
+                                        <img src="{{ asset(ltrim($rec['image'], '/')) }}" alt="{{ $rec['name'] }}" width="480" height="300" loading="lazy">
                                     @else
                                         <span class="recipe-card-placeholder">{{ $rec['name'] }}</span>
                                     @endif

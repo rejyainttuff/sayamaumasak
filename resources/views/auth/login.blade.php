@@ -53,12 +53,23 @@
                         <input type="email" name="email" value="{{ old('email') }}" placeholder="Email" required autocomplete="email">
                     </div>
 
-                    <div class="input-icon-wrap">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <div class="input-icon-wrap has-password-toggle">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <rect x="3" y="11" width="18" height="11" rx="2" />
                             <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                         </svg>
-                        <input type="password" name="password" placeholder="Password" required autocomplete="current-password">
+                        <input type="password" id="login-password" name="password" placeholder="Password" required autocomplete="current-password">
+                        <button type="button" class="password-toggle-btn" id="toggle-login-password" aria-label="Tampilkan password" aria-pressed="false">
+                            <svg class="icon-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
+                                <circle cx="12" cy="12" r="3" />
+                            </svg>
+                            <svg class="icon-eye-closed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="display: none;">
+                                <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a21.8 21.8 0 0 1 5.06-5.94" />
+                                <path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c6.5 0 10 7 10 7a21.8 21.8 0 0 1-3.17 4.26" />
+                                <line x1="1" y1="1" x2="23" y2="23" />
+                            </svg>
+                        </button>
                     </div>
 
                     <div class="auth-row-between">
@@ -79,6 +90,28 @@
         </div>
     </div>
 
+    <script>
+        (function () {
+            const pwdInput = document.getElementById('login-password');
+            const toggleBtn = document.getElementById('toggle-login-password');
+            if (!pwdInput || !toggleBtn) {
+                return;
+            }
+            const eyeOpen = toggleBtn.querySelector('.icon-eye-open');
+            const eyeClosed = toggleBtn.querySelector('.icon-eye-closed');
+
+            toggleBtn.addEventListener('click', function () {
+                const show = pwdInput.type === 'password';
+                pwdInput.type = show ? 'text' : 'password';
+                toggleBtn.setAttribute('aria-pressed', show ? 'true' : 'false');
+                toggleBtn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+                if (eyeOpen && eyeClosed) {
+                    eyeOpen.style.display = show ? 'none' : 'block';
+                    eyeClosed.style.display = show ? 'block' : 'none';
+                }
+            });
+        })();
+    </script>
     <script src="{{ asset('Assets/js/animations.js') }}?v={{ filemtime(public_path('Assets/js/animations.js')) }}" defer></script>
 </body>
 

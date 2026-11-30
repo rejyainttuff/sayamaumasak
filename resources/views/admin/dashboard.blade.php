@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard — Bali Culinary</title>
+    <title>Dasbor Admin | Bali Culinary</title>
     <link rel="icon" type="image/png" href="{{ asset('Assets/images/baliculinarylogo.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -117,12 +117,20 @@
                             <a href="{{ route('recipes.index') }}">Lihat Semua &rarr;</a>
                         </div>
 
+                        @php
+                            $statusLabels = [
+                                'pending' => 'Menunggu',
+                                'approved' => 'Disetujui',
+                                'rejected' => 'Ditolak',
+                                'draft' => 'Draft',
+                            ];
+                        @endphp
                         <div class="menu-baru-list">
                             @forelse ($recentMenu as $item)
                                 <div class="menu-baru-item">
                                     <div class="menu-baru-thumb" style="overflow: hidden;">
                                         @if (! empty($item['image']) && file_exists(public_path(ltrim($item['image'], '/'))))
-                                            <img src="{{ asset(ltrim($item['image'], '/')) }}" alt="{{ $item['name'] }}" style="width: 100%; height: 100%; object-fit: cover;">
+                                            <img src="{{ asset(ltrim($item['image'], '/')) }}" alt="{{ $item['name'] }}" width="46" height="46" loading="lazy" style="width: 100%; height: 100%; object-fit: cover;">
                                         @endif
                                     </div>
                                     <div style="min-width: 0;">
@@ -133,7 +141,7 @@
                                             {{ $item['author'] }} &middot; {{ $item['published_at'] }}
                                         </div>
                                     </div>
-                                    <span class="status-pill {{ $item['status'] }}">{{ ucfirst($item['status']) }}</span>
+                                    <span class="status-pill {{ $item['status'] }}">{{ $statusLabels[$item['status']] ?? ucfirst((string) $item['status']) }}</span>
                                 </div>
                             @empty
                                 <p style="font-size: 13px; color: var(--muted); margin: 6px 0;">Belum ada resep yang dipublikasikan.</p>

@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Story Management — Admin Bali Culinary</title>
+    <title>Manajemen Cerita | Bali Culinary</title>
     <link rel="icon" type="image/png" href="{{ asset('Assets/images/baliculinarylogo.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +19,7 @@
         <div class="admin-workspace">
             <section class="admin-hero">
                 <div class="admin-hero-content">
-                    <h1>Story Management</h1>
+                    <h1>Manajemen Cerita</h1>
                     <p>Kelola seluruh Cerita Kuliner: tinjau pengajuan, periksa galeri foto, setujui, tolak, atau hapus cerita.</p>
                 </div>
             </section>
@@ -32,13 +32,22 @@
                 <div class="admin-card white">
                     <div class="admin-card-head" style="flex-wrap: wrap;">
                         <h2>Daftar Cerita Kuliner</h2>
-                        <div class="admin-range-filters">
+                        <div class="admin-range-filters" role="group" aria-label="Filter status cerita kuliner">
                             <a href="{{ route('admin.stories.index', ['status' => 'all']) }}" class="pill-tag {{ $statusFilter === 'all' ? 'active' : '' }}">Semua ({{ $counts['all'] }})</a>
-                            <a href="{{ route('admin.stories.index', ['status' => 'pending']) }}" class="pill-tag {{ $statusFilter === 'pending' ? 'active' : '' }}">Pending ({{ $counts['pending'] }})</a>
-                            <a href="{{ route('admin.stories.index', ['status' => 'approved']) }}" class="pill-tag {{ $statusFilter === 'approved' ? 'active' : '' }}">Approved ({{ $counts['approved'] }})</a>
-                            <a href="{{ route('admin.stories.index', ['status' => 'rejected']) }}" class="pill-tag {{ $statusFilter === 'rejected' ? 'active' : '' }}">Rejected ({{ $counts['rejected'] }})</a>
+                            <a href="{{ route('admin.stories.index', ['status' => 'pending']) }}" class="pill-tag {{ $statusFilter === 'pending' ? 'active' : '' }}">Menunggu ({{ $counts['pending'] }})</a>
+                            <a href="{{ route('admin.stories.index', ['status' => 'approved']) }}" class="pill-tag {{ $statusFilter === 'approved' ? 'active' : '' }}">Disetujui ({{ $counts['approved'] }})</a>
+                            <a href="{{ route('admin.stories.index', ['status' => 'rejected']) }}" class="pill-tag {{ $statusFilter === 'rejected' ? 'active' : '' }}">Ditolak ({{ $counts['rejected'] }})</a>
                         </div>
                     </div>
+
+                    @php
+                        $statusLabels = [
+                            'pending' => 'Menunggu',
+                            'approved' => 'Disetujui',
+                            'rejected' => 'Ditolak',
+                            'draft' => 'Draft',
+                        ];
+                    @endphp
 
                     @forelse ($stories as $story)
                         @php
@@ -49,7 +58,7 @@
                             <div class="admin-approval-head">
                                 <div class="admin-approval-media">
                                     @if ($story->thumbnail && file_exists(public_path(ltrim($story->thumbnail, '/'))))
-                                        <img src="{{ asset(ltrim($story->thumbnail, '/')) }}" alt="{{ $story->title }}">
+                                        <img src="{{ asset(ltrim($story->thumbnail, '/')) }}" alt="{{ $story->title }}" width="72" height="72" loading="lazy">
                                     @else
                                         <span>{{ Str::limit($story->title, 10, '') }}</span>
                                     @endif
@@ -57,7 +66,7 @@
                                 <div style="flex: 1; min-width: 220px;">
                                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                                         <h3 style="margin: 0; font-family: 'Playfair Display', serif; font-size: 19px; color: var(--terracotta);">{{ $story->title }}</h3>
-                                        <span class="status-pill {{ $status }}">{{ ucfirst($status) }}</span>
+                                        <span class="status-pill {{ $status }}">{{ $statusLabels[$status] ?? ucfirst((string) $status) }}</span>
                                     </div>
                                     <p style="margin: 4px 0 0; font-size: 12.5px; color: var(--muted);">
                                         Penulis: <strong>{{ $story->user?->name ?? 'Admin' }}</strong>
@@ -75,15 +84,15 @@
                                         <form action="{{ route('admin.stories.approve', $story) }}" method="POST">
                                             @csrf
                                             @method('PATCH')
-                                            <button type="submit" class="action-btn approve">Approve</button>
+                                            <button type="submit" class="action-btn approve">Setujui</button>
                                         </form>
                                     @endif
                                     @if ($status !== 'rejected')
                                         <form action="{{ route('admin.stories.reject', $story) }}" method="POST" style="display: inline-flex; gap: 4px; align-items: center;">
                                             @csrf
                                             @method('PATCH')
-                                            <input type="text" name="rejection_reason" placeholder="Alasan penolakan..." class="form-control" style="height: 32px; width: 170px; font-size: 12px;">
-                                            <button type="submit" class="action-btn reject">Reject</button>
+                                            <input type="text" name="rejection_reason" placeholder="Alasan penolakan..." aria-label="Alasan penolakan cerita" class="form-control" style="height: 36px; width: 170px; font-size: 12px;">
+                                            <button type="submit" class="action-btn reject">Tolak</button>
                                         </form>
                                     @endif
                                     @if (auth()->user()?->isAdmin() || (int) $story->user_id === (int) auth()->id())
@@ -108,7 +117,7 @@
                                 @if ($galleryCount > 0)
                                     <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
                                         @foreach ($story->gallery_images as $img)
-                                            <img src="{{ asset(ltrim($img, '/')) }}" alt="Foto galeri" style="width: 78px; height: 60px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border);">
+                                            <img src="{{ asset(ltrim($img, '/')) }}" alt="Foto galeri" width="78" height="60" loading="lazy" style="width: 78px; height: 60px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border);">
                                         @endforeach
                                     </div>
                                 @endif

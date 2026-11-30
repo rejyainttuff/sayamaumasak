@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Bali Culinary — Dari Rasa Ke Hati')</title>
+    <title>@yield('title', 'Bali Culinary | Dari Rasa Ke Hati')</title>
     <link rel="icon" type="image/png" href="{{ asset('Assets/images/baliculinarylogo.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,12 +29,12 @@
         <div class="floating-nav-shell" id="floating-nav-shell">
             <nav class="floating-pill-nav" id="floating-pill-nav" aria-label="Navigasi Utama">
                 <button type="button" class="floating-nav-island-trigger" id="floating-nav-trigger" aria-label="Buka menu navigasi" aria-expanded="true">
-                    <img src="{{ $navCompactIcon }}" alt="Bali Culinary">
+                    <img src="{{ $navCompactIcon }}" alt="Bali Culinary" width="30" height="30">
                 </button>
 
                 <div class="floating-pill-content">
                     <a href="{{ route('home') }}" class="bali-brand floating-brand brand-with-logo">
-                        <img src="{{ $navCompactIcon }}" alt="Bali Culinary" class="brand-logo-img">
+                        <img src="{{ $navCompactIcon }}" alt="Bali Culinary" width="34" height="34" class="brand-logo-img">
                         <span>Bali <em style="font-style: normal; color: var(--terracotta);">Culinary</em></span>
                     </a>
 
@@ -56,8 +56,8 @@
                             </button>
                         </form>
 
-                        <a href="{{ route('account') }}" class="recipe-icon-btn {{ request()->routeIs('account*', 'favorites', 'submissions.*') ? 'active' : '' }}" title="{{ auth()->check() ? auth()->user()->name : 'Masuk / Akun Saya' }}">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <a href="{{ route('account') }}" class="recipe-icon-btn {{ request()->routeIs('account*', 'activity.*', 'favorites', 'submissions.*') ? 'active' : '' }}" title="{{ auth()->check() ? auth()->user()->name : 'Masuk / Akun Saya' }}" aria-label="{{ auth()->check() ? 'Akun Saya' : 'Masuk ke Akun' }}">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                                 <circle cx="12" cy="7" r="4" />
                             </svg>
@@ -96,7 +96,7 @@
                 </svg>
                 <span>Cerita</span>
             </a>
-            <a href="{{ route('account') }}" class="mobile-bottom-item {{ request()->routeIs('account*', 'favorites', 'submissions.*', 'login', 'register') ? 'active' : '' }}">
+            <a href="{{ route('account') }}" class="mobile-bottom-item {{ request()->routeIs('account*', 'activity.*', 'favorites', 'submissions.*', 'login', 'register') ? 'active' : '' }}">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                     <circle cx="12" cy="7" r="4" />
@@ -117,7 +117,7 @@
             <div class="bali-footer-inner">
                 <div>
                     <a href="{{ route('home') }}" class="brand-with-logo" style="text-decoration: none; margin-bottom: 6px;">
-                        <img src="{{ $navCompactIcon }}" alt="Bali Culinary" class="brand-logo-img footer-logo-img">
+                        <img src="{{ $navCompactIcon }}" alt="Bali Culinary" width="36" height="36" loading="lazy" class="brand-logo-img footer-logo-img">
                         <h2 class="bali-footer-brand" style="margin: 0;">Bali Culinary</h2>
                     </a>
                     <p class="bali-footer-desc">Dari Rasa Ke Hati — melestarikan kuliner tradisional Pulau Dewata.</p>

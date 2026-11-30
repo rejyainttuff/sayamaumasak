@@ -34,6 +34,11 @@ Route::middleware('auth')->group(function () {
 // Public Recipe Detail (placed after /recipes/create to avoid route collision)
 Route::get('/recipes/{recipe}', [RecipeController::class, 'show'])->name('recipes.show');
 
+// Dedicated Helper Dashboard (strictly for Helper role; no Admin-only features exposed)
+Route::middleware(['auth', 'role:helper'])->group(function () {
+    Route::get('/helper/dashboard', [PageController::class, 'helperDashboard'])->name('helper.dashboard');
+});
+
 // Helper & Admin recipe & story review/approval routes (3-role system: user, helper, admin)
 Route::middleware(['auth', 'role:admin,helper'])->group(function () {
     Route::get('/admin/recipe-approvals', [RecipeController::class, 'approvals'])->name('admin.recipes.approvals');
@@ -79,6 +84,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/account', [PageController::class, 'account'])->name('account');
     Route::get('/account/edit', [PageController::class, 'editProfile'])->name('account.edit');
     Route::put('/account/profile', [PageController::class, 'updateProfile'])->name('account.profile.update');
+    Route::get('/my-activity', [PageController::class, 'myActivity'])->name('activity.index');
     Route::get('/favorites', [PageController::class, 'favorites'])->name('favorites');
     Route::post('/favorites/toggle/{slug}', [PageController::class, 'toggleFavorite'])
         ->name('favorites.toggle');

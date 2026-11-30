@@ -383,12 +383,12 @@ class BaliCulinaryFeaturesTest extends TestCase
         $this->assertSame('pending', $story->approval_status);
         $this->assertCount(3, $story->gallery_images ?? []);
 
-        // User sees Pending story in My Submissions
+        // User sees Menunggu story in Kiriman Saya
         $this->actingAs($creator)
             ->get('/my-submissions')
             ->assertStatus(200)
             ->assertSee('Kisah Warung Lawar Kuwir Ubud')
-            ->assertSee('Pending');
+            ->assertSee('Menunggu');
 
         // Public stories page hides pending story
         $this->get('/stories')
@@ -975,5 +975,445 @@ class BaliCulinaryFeaturesTest extends TestCase
             ->get('/admin/recipe-approvals')
             ->assertStatus(200)
             ->assertDontSee('page-rise-section', false);
+    }
+
+    public function test_final_bug_fixes_about_contribution_profile_edit_helper_navigation_and_edit_recipe(): void
+    {
+        $helper = User::factory()->create(['role' => 'helper']);
+        $user = User::factory()->create(['role' => 'user', 'can_submit_recipes' => true]);
+        $category = Category::create(['name' => 'Hidangan Utama', 'slug' => 'hidangan-utama']);
+        $food = Food::create([
+            'category_id' => $category->id,
+            'name' => 'Sate Kakul',
+            'slug' => 'sate-kakul',
+            'origin_area' => 'Ubud',
+            'approval_status' => 'approved',
+        ]);
+        $recipe = Recipe::create([
+            'food_id' => $food->id,
+            'user_id' => $user->id,
+            'title' => 'Resep Sate Kakul Ubud',
+            'difficulty' => 'sedang',
+            'approval_status' => 'pending',
+        ]);
+
+        // 1. About Us contribution guide button & guest login prompt
+        $this->get('/about')
+            ->assertStatus(200)
+            ->assertSee('about-card-hint-btn')
+            ->assertSee('Klik untuk cara berkontribusi')
+            ->assertSee('Masuk untuk Berkontribusi');
+
+        // 2. Edit Profile button spacing container
+        $this->actingAs($user)
+            ->get('/account/edit')
+            ->assertStatus(200)
+            ->assertSee('profile-edit-actions')
+            ->assertSee('Simpan Perubahan')
+            ->assertSee('Batal');
+
+        // 3 & 4. Helper Edit Resep back button returns to Persetujuan Resep (not /recipes) + refined UI
+        $this->actingAs($helper)
+            ->get("/recipes/{$recipe->id}/edit")
+            ->assertStatus(200)
+            ->assertSee('Kembali ke Persetujuan Resep')
+            ->assertSee(route('admin.recipes.approvals'), false)
+            ->assertSee('Simpan Perubahan Resep')
+            ->assertSee('recipe-edit-actions');
+
+        // 5, 6, 7. Helper Dashboard includes Beranda & Profil Saya, loads animations.js for Menu Dashboard, hides Admin-only links
+        $this->actingAs($helper)
+            ->get('/admin/recipe-approvals')
+            ->assertStatus(200)
+            ->assertSee('Beranda')
+            ->assertSee('Profil Saya')
+            ->assertSee('animations.js')
+            ->assertDontSee('User Management')
+            ->assertDontSee('Food Management');
+    }
+
+    public function test_homepage_uses_official_banner_beranda_consistently(): void
+    {
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            $this->get('/')
+                ->assertStatus(200)
+                ->assertSee('Assets/images/banner-beranda.png', false)
+                ->assertSee('fetchpriority="high"', false)
+                ->assertDontSee('banner-home.png', false)
+                ->assertDontSee('hero-fixed-bg', false);
+        }
+    }
+
+    public function test_centralized_my_activity_page_and_profile_navigation(): void
+    {
+        $user = User::factory()->create(['role' => 'user', 'name' => 'Kadek Pembaca']);
+        $freshUser = User::factory()->create(['role' => 'user', 'name' => 'Komang Baru']);
+
+        $category = Category::create(['name' => 'Hidangan Utama', 'slug' => 'hidangan-utama']);
+        $food = Food::create([
+            'category_id' => $category->id,
+            'name' => 'Tipat Cantok Badung',
+            'slug' => 'tipat-cantok-badung',
+            'origin_area' => 'Badung',
+            'short_description' => 'Tipat sayur rebus dengan bumbu kacang ulek segar khas Bali.',
+            'approval_status' => 'approved',
+        ]);
+        Recipe::create([
+            'food_id' => $food->id,
+            'user_id' => $user->id,
+            'title' => 'Resep Tipat Cantok Badung',
+            'difficulty' => 'mudah',
+            'approval_status' => 'approved',
+        ]);
+
+        // Visit detail page, toggle favorite, and write review
+        $this->actingAs($user)->get('/food-detail/tipat-cantok-badung')->assertStatus(200);
+        $this->actingAs($user)->post('/favorites/toggle/tipat-cantok-badung')->assertRedirect();
+        $this->actingAs($user)->post('/foods/tipat-cantok-badung/reviews', [
+            'rating' => 5,
+            'comment' => 'Bumbu kacangnya terasa kencur segar dan pas.',
+        ])->assertRedirect();
+
+        // Profile connects all three sections to centralized Aktivitas Saya page
+        $this->actingAs($user)
+            ->get('/account')
+            ->assertStatus(200)
+            ->assertSee('Favorit Saya')
+            ->assertSee('Ulasan Saya')
+            ->assertSee('Terakhir Dilihat')
+            ->assertSee(route('activity.index', ['tab' => 'favorites']), false)
+            ->assertSee(route('activity.index', ['tab' => 'reviews']), false)
+            ->assertSee(route('activity.index', ['tab' => 'recent']), false);
+
+        // Centralized Aktivitas Saya displays real Favorites, Reviews, and Recently Viewed
+        $this->actingAs($user)
+            ->get('/my-activity?tab=favorites')
+            ->assertStatus(200)
+            ->assertSee('Aktivitas')
+            ->assertSee('Favorit Saya')
+            ->assertSee('Ulasan Saya')
+            ->assertSee('Terakhir Dilihat')
+            ->assertSee('Tipat Cantok Badung')
+            ->assertSee('Bumbu kacangnya terasa kencur segar dan pas.');
+
+        // Fresh user sees honest empty states with zero fabricated entries
+        $this->actingAs($freshUser)
+            ->get('/my-activity')
+            ->assertStatus(200)
+            ->assertSee('Belum ada makanan favorit')
+            ->assertSee('Belum ada ulasan')
+            ->assertSee('Belum ada riwayat kunjungan')
+            ->assertDontSee('Tipat Cantok Badung');
+    }
+
+    public function test_helper_profile_dasbor_saya_and_strict_own_content_visit_chart(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'name' => 'Admin Utama']);
+        $helperA = User::factory()->create(['role' => 'helper', 'name' => 'Wayan Helper']);
+        $helperB = User::factory()->create(['role' => 'helper', 'name' => 'Nyoman Helper Lain']);
+        $regularUser = User::factory()->create(['role' => 'user', 'name' => 'Putu Biasa']);
+
+        // Regular user and Admin cannot open Helper-only /helper/dashboard
+        $this->actingAs($regularUser)->get('/helper/dashboard')->assertStatus(403);
+        $this->actingAs($admin)->get('/helper/dashboard')->assertStatus(403);
+
+        // Helper Profile shows single Dasbor Saya entry instead of separate moderation links
+        $this->actingAs($helperA)
+            ->get('/account')
+            ->assertStatus(200)
+            ->assertSee('Dasbor Saya')
+            ->assertSee(route('helper.dashboard'), false)
+            ->assertDontSee('Persetujuan Resep')
+            ->assertDontSee('Manajemen Cerita')
+            ->assertDontSee('Admin Dashboard');
+
+        // Admin logo links back to Admin Dashboard & admin subpages load animations.js + Indonesian tabs
+        $this->actingAs($admin)
+            ->get('/admin/contributors')
+            ->assertStatus(200)
+            ->assertSee('href="'.route('admin.dashboard').'"', false)
+            ->assertSee('animations.js')
+            ->assertSee('Semua')
+            ->assertSee('Menunggu')
+            ->assertSee('Disetujui')
+            ->assertSee('Ditolak');
+
+        $this->actingAs($admin)
+            ->get('/admin/users')
+            ->assertStatus(200)
+            ->assertSee('Manajemen Pengguna')
+            ->assertSee('animations.js');
+
+        $category = Category::create(['name' => 'Hidangan Utama', 'slug' => 'hidangan-utama']);
+
+        // Helper A published food + recipe + story
+        $foodA = Food::create([
+            'category_id' => $category->id,
+            'user_id' => $helperA->id,
+            'name' => 'Lawar Gurita Karangasem',
+            'slug' => 'lawar-gurita-karangasem',
+            'origin_area' => 'Karangasem',
+            'approval_status' => 'approved',
+        ]);
+        Recipe::create([
+            'food_id' => $foodA->id,
+            'user_id' => $helperA->id,
+            'title' => 'Resep Lawar Gurita Karangasem',
+            'difficulty' => 'sedang',
+            'approval_status' => 'approved',
+        ]);
+        $storyA = CulinaryStory::create([
+            'food_id' => $foodA->id,
+            'user_id' => $helperA->id,
+            'title' => 'Tradisi Lawar Pesisir Karangasem',
+            'slug' => 'tradisi-lawar-pesisir-karangasem',
+            'content' => str_repeat('Catatan tradisi nelayan Karangasem mengolah gurita segar dengan bumbu Bali. ', 3),
+            'approval_status' => 'approved',
+        ]);
+
+        // Helper A unpublished food & story (must NOT count in published visit chart)
+        $pendingFoodA = Food::create([
+            'category_id' => $category->id,
+            'user_id' => $helperA->id,
+            'name' => 'Jukut Undis Pending',
+            'slug' => 'jukut-undis-pending',
+            'origin_area' => 'Buleleng',
+            'approval_status' => 'pending',
+        ]);
+        CulinaryStory::create([
+            'food_id' => $pendingFoodA->id,
+            'user_id' => $helperA->id,
+            'title' => 'Cerita Undis Belum Disetujui',
+            'slug' => 'cerita-undis-belum-disetujui',
+            'content' => str_repeat('Cerita kuliner yang masih menunggu persetujuan tim. ', 3),
+            'approval_status' => 'pending',
+        ]);
+
+        // Helper B published food & story (must NOT leak into Helper A's chart)
+        $foodB = Food::create([
+            'category_id' => $category->id,
+            'user_id' => $helperB->id,
+            'name' => 'Serombotan Klungkung',
+            'slug' => 'serombotan-klungkung',
+            'origin_area' => 'Klungkung',
+            'approval_status' => 'approved',
+        ]);
+        Recipe::create([
+            'food_id' => $foodB->id,
+            'user_id' => $helperB->id,
+            'title' => 'Resep Serombotan Klungkung',
+            'difficulty' => 'mudah',
+            'approval_status' => 'approved',
+        ]);
+        $storyB = CulinaryStory::create([
+            'food_id' => $foodB->id,
+            'user_id' => $helperB->id,
+            'title' => 'Cerita Serombotan Pasar Klungkung',
+            'slug' => 'cerita-serombotan-pasar-klungkung',
+            'content' => str_repeat('Kisah pedagang serombotan di Klungkung sejak pagi hari. ', 3),
+            'approval_status' => 'approved',
+        ]);
+
+        // Record real site visits:
+        // - 2 today on Helper A food, 1 fifteen days ago on Helper A food
+        // - 1 today on Helper A story, 2 twenty days ago on Helper A story
+        // - Visits on Helper B content, unpublished paths, and general pages (must all be excluded)
+        SiteVisit::create(['visit_date' => now()->toDateString(), 'path' => '/food-detail/'.$foodA->slug]);
+        SiteVisit::create(['visit_date' => now()->toDateString(), 'path' => '/food-detail/'.$foodA->slug]);
+        SiteVisit::create(['visit_date' => now()->subDays(15)->toDateString(), 'path' => '/food-detail/'.$foodA->slug]);
+
+        SiteVisit::create(['visit_date' => now()->toDateString(), 'path' => '/stories/'.$storyA->slug]);
+        SiteVisit::create(['visit_date' => now()->subDays(20)->toDateString(), 'path' => '/stories/'.$storyA->slug]);
+        SiteVisit::create(['visit_date' => now()->subDays(20)->toDateString(), 'path' => '/stories/'.$storyA->slug]);
+
+        SiteVisit::create(['visit_date' => now()->toDateString(), 'path' => '/food-detail/'.$pendingFoodA->slug]);
+        SiteVisit::create(['visit_date' => now()->toDateString(), 'path' => '/stories/cerita-undis-belum-disetujui']);
+        SiteVisit::create(['visit_date' => now()->toDateString(), 'path' => '/food-detail/'.$foodB->slug]);
+        SiteVisit::create(['visit_date' => now()->toDateString(), 'path' => '/stories/'.$storyB->slug]);
+        SiteVisit::create(['visit_date' => now()->toDateString(), 'path' => '/']);
+        SiteVisit::create(['visit_date' => now()->toDateString(), 'path' => '/explore']);
+
+        // 7-day range: strictly 2 food visits + 1 story visit = 3 total visits
+        $resp7d = $this->actingAs($helperA)
+            ->get('/helper/dashboard?range=7d')
+            ->assertStatus(200)
+            ->assertSee('Selamat Datang, Wayan Helper!')
+            ->assertSee('Pengajuan Menunggu')
+            ->assertSee('Resep Disetujui')
+            ->assertSee('Resep Ditolak')
+            ->assertSee('Kiriman Saya')
+            ->assertSee('Statistik Kunjungan Konten Saya')
+            ->assertSee('7 hari terakhir')
+            ->assertSee('30 hari terakhir')
+            ->assertSee('Persetujuan Resep')
+            ->assertSee('Manajemen Cerita')
+            ->assertSee('href="'.route('helper.dashboard').'"', false)
+            ->assertDontSee('User Management')
+            ->assertDontSee('Food Management');
+
+        $chart7d = $resp7d->viewData('visitChart');
+        $this->assertSame(3, $chart7d['total_visits']);
+        $this->assertSame(2, $chart7d['total_food_visits']);
+        $this->assertSame(1, $chart7d['total_story_visits']);
+
+        // 30-day range: strictly 3 food visits + 3 story visits = 6 total visits
+        $resp30d = $this->actingAs($helperA)
+            ->get('/helper/dashboard?range=30d')
+            ->assertStatus(200);
+
+        $chart30d = $resp30d->viewData('visitChart');
+        $this->assertSame(6, $chart30d['total_visits']);
+        $this->assertSame(3, $chart30d['total_food_visits']);
+        $this->assertSame(3, $chart30d['total_story_visits']);
+    }
+
+    public function test_end_to_end_helper_submission_moderation_and_activity_workflow(): void
+    {
+        Storage::fake('public');
+
+        $helper = User::factory()->create([
+            'role' => 'helper',
+            'name' => 'Ketut Kurator',
+            'can_submit_recipes' => true,
+            'contributor_level' => 4,
+        ]);
+
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+
+        // 1. Helper submits recipe #1 with photo -> starts as Menunggu -> Helper approves -> becomes public
+        $this->actingAs($helper)
+            ->post('/recipe', [
+                'name' => 'Ayam Guling Gianyar Uji',
+                'region' => 'Gianyar',
+                'difficulty' => 'Sedang',
+                'category' => 'Makanan',
+                'cook_time' => '90 menit',
+                'servings' => '6 porsi',
+                'description' => 'Ayam utuh berbumbu base genep yang dipanggang perlahan hingga kulitnya renyah.',
+                'ingredients' => "1 ekor ayam kampung\n4 sdm base genep\n2 batang serai",
+                'steps' => [
+                    'Lumuri ayam kampung dengan base genep dan air asam.',
+                    'Panggang perlahan sambil dioles santan berbumbu hingga matang.',
+                ],
+                'photo' => UploadedFile::fake()->createWithContent('ayam-guling.png', $pngBytes),
+            ])
+            ->assertRedirect(route('submissions.index'));
+
+        $approvedRecipe = Recipe::where('title', 'Ayam Guling Gianyar Uji')->firstOrFail();
+        $this->assertSame('pending', $approvedRecipe->approval_status);
+        $this->assertNotEmpty($approvedRecipe->food?->thumbnail);
+
+        // Before approval, not visible on public Explore
+        $this->get('/explore')->assertDontSee('Ayam Guling Gianyar Uji');
+
+        // Helper approves recipe #1 via Persetujuan Resep
+        $this->actingAs($helper)
+            ->get('/admin/recipe-approvals?status=pending')
+            ->assertStatus(200)
+            ->assertSee('Ayam Guling Gianyar Uji')
+            ->assertSee('Menunggu');
+
+        $this->actingAs($helper)
+            ->patch("/recipes/{$approvedRecipe->id}/approve")
+            ->assertRedirect();
+
+        // Publicly visible after approval
+        $this->get('/explore')->assertStatus(200)->assertSee('Ayam Guling Gianyar Uji');
+        $this->get('/food-detail/'.$approvedRecipe->food->slug)->assertStatus(200)->assertSee('Ayam Guling Gianyar Uji');
+
+        // 2. Helper submits recipe #2 -> rejects it -> stays hidden from public
+        $this->actingAs($helper)
+            ->post('/recipe', [
+                'name' => 'Bubuh Mengguh Uji Tolak',
+                'region' => 'Buleleng',
+                'difficulty' => 'Mudah',
+                'category' => 'Makanan',
+                'cook_time' => '40 menit',
+                'description' => 'Bubur beras gurih khas Buleleng dengan kuah ayam berbumbu.',
+                'ingredients' => "200 g beras\n150 g suwiran ayam",
+                'steps' => ['Masak beras bersama santan hingga lembut.'],
+            ])
+            ->assertRedirect(route('submissions.index'));
+
+        $rejectedRecipe = Recipe::where('title', 'Bubuh Mengguh Uji Tolak')->firstOrFail();
+        $this->actingAs($helper)
+            ->patch("/recipes/{$rejectedRecipe->id}/reject", [
+                'rejection_reason' => 'Takaran bumbu kuah ayam belum dicantumkan.',
+            ])
+            ->assertRedirect();
+
+        $this->get('/explore')->assertDontSee('Bubuh Mengguh Uji Tolak');
+        $this->actingAs($helper)
+            ->get('/my-submissions')
+            ->assertStatus(200)
+            ->assertSee('Kiriman')
+            ->assertSee('Ditolak')
+            ->assertSee('Takaran bumbu kuah ayam belum dicantumkan.');
+
+        // 3. Helper submits story #1 -> approves -> becomes public
+        $this->actingAs($helper)
+            ->post('/stories', [
+                'food_id' => $approvedRecipe->food_id,
+                'title' => 'Jejak Dapur Ayam Guling Gianyar',
+                'content' => str_repeat('Tradisi memanggang ayam berbumbu lengkap untuk acara keluarga di Gianyar. ', 3),
+                'thumbnail' => UploadedFile::fake()->createWithContent('story-main.png', $pngBytes),
+                'gallery_images' => [
+                    UploadedFile::fake()->createWithContent('story-gal-1.png', $pngBytes),
+                ],
+            ])
+            ->assertRedirect(route('submissions.index'));
+
+        $approvedStory = CulinaryStory::where('title', 'Jejak Dapur Ayam Guling Gianyar')->firstOrFail();
+        $this->actingAs($helper)
+            ->get('/my-submissions')
+            ->assertStatus(200)
+            ->assertSee('Jejak Dapur Ayam Guling Gianyar');
+
+        $this->get('/stories')->assertDontSee('Jejak Dapur Ayam Guling Gianyar');
+
+        $this->actingAs($helper)
+            ->get('/admin/stories?status=pending')
+            ->assertStatus(200)
+            ->assertSee('Manajemen Cerita')
+            ->assertSee('Jejak Dapur Ayam Guling Gianyar');
+
+        $this->actingAs($helper)
+            ->patch("/admin/stories/{$approvedStory->id}/approve")
+            ->assertRedirect();
+
+        $this->get('/stories')->assertStatus(200)->assertSee('Jejak Dapur Ayam Guling Gianyar');
+        $this->get('/stories/'.$approvedStory->slug)->assertStatus(200)->assertSee('Jejak Dapur Ayam Guling Gianyar');
+
+        // 4. Helper submits story #2 -> rejects -> stays hidden from public
+        $this->actingAs($helper)
+            ->post('/stories', [
+                'title' => 'Cerita Uji Tolak Tabanan',
+                'content' => str_repeat('Naskah cerita uji penolakan untuk memastikan moderasi berjalan akurat. ', 3),
+            ])
+            ->assertRedirect(route('submissions.index'));
+
+        $rejectedStory = CulinaryStory::where('title', 'Cerita Uji Tolak Tabanan')->firstOrFail();
+        $this->actingAs($helper)
+            ->patch("/admin/stories/{$rejectedStory->id}/reject", [
+                'rejection_reason' => 'Mohon lengkapi foto dokumentasi lapangan.',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($helper)
+            ->get('/my-submissions')
+            ->assertStatus(200)
+            ->assertSee('Mohon lengkapi foto dokumentasi lapangan.');
+
+        $this->get('/stories')->assertDontSee('Cerita Uji Tolak Tabanan');
+
+        // 5. Verify Helper Dashboard visit stats reflect the public visits to approved content above
+        $dashResp = $this->actingAs($helper)
+            ->get('/helper/dashboard')
+            ->assertStatus(200)
+            ->assertSee('Selamat Datang, Ketut Kurator!');
+
+        $visitData = $dashResp->viewData('visitChart');
+        $this->assertGreaterThanOrEqual(1, $visitData['total_food_visits']);
+        $this->assertGreaterThanOrEqual(1, $visitData['total_story_visits']);
     }
 }

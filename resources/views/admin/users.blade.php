@@ -4,7 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>User Management — Admin Bali Culinary</title>
+    <title>Manajemen Pengguna | Bali Culinary</title>
+    <link rel="icon" type="image/png" href="{{ asset('Assets/images/baliculinarylogo.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -18,7 +19,7 @@
         <div class="admin-workspace">
             <section class="admin-hero">
                 <div class="admin-hero-content">
-                    <h1>User Management</h1>
+                    <h1>Manajemen Pengguna</h1>
                     <p>Kelola seluruh pengguna terdaftar, hak akses role, level Contributor, serta ringkasan analitik.</p>
                 </div>
             </section>
@@ -71,7 +72,7 @@
                                 <div class="admin-user-card-top">
                                     <div class="admin-user-avatar">
                                         @if (! empty($member->avatar))
-                                            <img src="{{ asset(ltrim($member->avatar, '/')) }}" alt="{{ $member->name }}">
+                                            <img src="{{ asset(ltrim($member->avatar, '/')) }}" alt="{{ $member->name }}" width="44" height="44" loading="lazy">
                                         @else
                                             <span>{{ strtoupper(substr($member->name, 0, 1)) }}</span>
                                         @endif
@@ -141,6 +142,7 @@
             }
         });
     </script>
+    <script src="{{ asset('Assets/js/animations.js') }}" defer></script>
 </body>
 
 </html>

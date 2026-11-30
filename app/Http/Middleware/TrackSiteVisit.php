@@ -55,7 +55,7 @@ class TrackSiteVisit
             return false;
         }
 
-        if ($request->is('admin*', 'up', 'Assets/*', 'storage/*', 'favicon.ico')) {
+        if ($request->is('admin*', 'helper*', 'up', 'Assets/*', 'storage/*', 'favicon.ico')) {
             return false;
         }
 

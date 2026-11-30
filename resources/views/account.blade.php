@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'My Account — Bali Culinary')
+@section('title', 'Akun Saya | Bali Culinary')
 @section('hide_main_nav', '1')
 
 @section('content')
@@ -8,7 +8,7 @@
     <header class="account-search-topbar">
         <div class="recipe-container account-search-topbar-inner">
             <a href="{{ route('home') }}" class="bali-brand brand-with-logo">
-                <img src="{{ asset('Assets/images/baliculinarylogo.png') }}" alt="Bali Culinary" class="brand-logo-img">
+                <img src="{{ asset('Assets/images/baliculinarylogo.png') }}" alt="Bali Culinary" width="34" height="34" class="brand-logo-img">
                 <span>Bali <em style="font-style: normal; color: var(--terracotta);">Culinary</em></span>
             </a>
 
@@ -37,7 +37,7 @@
             {{-- Floating Bottom-Left Capsule Trigger (Logo + 3 Dots) for Mobile Account Sidebar --}}
             <div class="mobile-dash-capsule-bar mobile-account-fab-wrap">
                 <button type="button" class="mobile-dash-capsule-btn mobile-account-fab-btn" data-drawer-open="account-mobile-sidebar" aria-expanded="false" aria-label="Buka menu akun">
-                    <img src="{{ asset('Assets/images/baliculinarylogo.png') }}" alt="Bali Culinary" class="capsule-mini-logo">
+                    <img src="{{ asset('Assets/images/baliculinarylogo.png') }}" alt="" width="24" height="24" class="capsule-mini-logo">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <circle cx="12" cy="5" r="2.2" />
                         <circle cx="12" cy="12" r="2.2" />
@@ -51,30 +51,29 @@
             <div class="account-shell">
                 <aside class="account-sidebar" id="account-mobile-sidebar" data-mobile-drawer>
                     <div class="account-sidebar-banner">
-                        <img src="{{ asset('Assets/images/banner-dashboard.png') }}" alt="Bali Culinary Dashboard" class="account-sidebar-banner-img">
+                        <img src="{{ asset('Assets/images/banner-dashboard.png') }}" alt="" width="400" height="160" class="account-sidebar-banner-img">
                         <div class="account-sidebar-banner-overlay"></div>
                         <button type="button" class="mobile-drawer-close account-banner-close" data-drawer-close="account-mobile-sidebar" aria-label="Tutup menu">&times;</button>
                         <div class="account-sidebar-banner-text">
-                            <h2>My Account</h2>
+                            <h2>Akun Saya</h2>
                             <p>Kelola profil &amp; aktivitas kulinermu</p>
                         </div>
                     </div>
 
                     <nav class="account-menu" aria-label="Navigasi Akun">
-                        <a href="#profile" class="active">My Profile</a>
-                        <a href="{{ route('favorites') }}">My Favorites</a>
-                        <a href="#reviews">My Reviews</a>
-                        <a href="#recent">Recently Viewed</a>
+                        <a href="#profile" class="active">Profil Saya</a>
+                        <a href="{{ route('activity.index', ['tab' => 'favorites']) }}">Favorit Saya</a>
+                        <a href="{{ route('activity.index', ['tab' => 'reviews']) }}">Ulasan Saya</a>
+                        <a href="{{ route('activity.index', ['tab' => 'recent']) }}">Terakhir Dilihat</a>
                         @if (auth()->user()->isContributor() || auth()->user()->isAdmin() || $contributorRequest !== null)
-                            <a href="{{ route('submissions.index') }}">My Submissions</a>
+                            <a href="{{ route('submissions.index') }}">Kiriman Saya</a>
                         @else
                             <a href="{{ route('contributor.apply') }}">Jadi Contributor</a>
                         @endif
-                        <a href="{{ route('account.edit') }}">Edit Profile</a>
+                        <a href="{{ route('account.edit') }}">Edit Profil</a>
                         <a href="{{ route('password.change') }}">Ganti Password</a>
                         @if (auth()->user()->isHelper())
-                            <a href="{{ route('admin.recipes.approvals') }}">Persetujuan Resep</a>
-                            <a href="{{ route('admin.stories.index') }}">Story Management</a>
+                            <a href="{{ route('helper.dashboard') }}">Dasbor Saya</a>
                         @endif
                         @if (auth()->user()->isAdmin())
                             <a href="{{ route('admin.dashboard') }}">Admin Dashboard</a>
@@ -91,7 +90,7 @@
                     <div class="account-profile-card">
                         <div class="account-avatar" style="overflow: hidden;" aria-hidden="true">
                             @if (! empty($profile['avatar']))
-                                <img src="{{ asset(ltrim($profile['avatar'], '/')) }}" alt="{{ $profile['name'] }}" style="width: 100%; height: 100%; object-fit: cover;">
+                                <img src="{{ asset(ltrim($profile['avatar'], '/')) }}" alt="{{ $profile['name'] }}" width="78" height="78" style="width: 100%; height: 100%; object-fit: cover;">
                             @else
                                 <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
                                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -107,7 +106,10 @@
                                 <p style="margin-top: 6px; font-size: 13px; color: var(--text);">{{ $profile['bio'] }}</p>
                             @endif
                             <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
-                                <a href="{{ route('account.edit') }}" class="pill-tag">Edit Profile</a>
+                                <a href="{{ route('account.edit') }}" class="pill-tag">Edit Profil</a>
+                                @if (auth()->user()->isHelper())
+                                    <a href="{{ route('helper.dashboard') }}" class="btn-terracotta sm">Dasbor Saya</a>
+                                @endif
                                 @if (! auth()->user()->isContributor() && ! auth()->user()->isAdmin() && $contributorRequest === null)
                                     <a href="{{ route('contributor.apply') }}" class="pill-tag">Ajukan Jadi Contributor</a>
                                 @endif
@@ -119,8 +121,8 @@
                         <div class="account-stack">
                             <div class="account-widget">
                                 <div class="account-widget-head">
-                                    <h3>My Favorites</h3>
-                                    <a href="{{ route('favorites') }}">Lihat Semua &rarr;</a>
+                                    <h3>Favorit Saya</h3>
+                                    <a href="{{ route('activity.index', ['tab' => 'favorites']) }}">Lihat Semua &rarr;</a>
                                 </div>
                                 @if (count($favoriteSamples) > 0)
                                     <div class="account-mini-grid">
@@ -139,8 +141,8 @@
 
                             <div class="account-widget" id="reviews">
                                 <div class="account-widget-head">
-                                    <h3>My Review</h3>
-                                    <a href="#ulasan-feed">Lihat Semua &rarr;</a>
+                                    <h3>Ulasan Saya</h3>
+                                    <a href="{{ route('activity.index', ['tab' => 'reviews']) }}">Lihat Semua &rarr;</a>
                                 </div>
                                 @if (count($reviews) > 0)
                                     @php $latestReview = $reviews[0]; @endphp
@@ -166,8 +168,8 @@
 
                             <div class="account-widget" id="recent">
                                 <div class="account-widget-head">
-                                    <h3>Recently Viewed</h3>
-                                    <a href="{{ route('explore') }}">Lihat Semua &rarr;</a>
+                                    <h3>Terakhir Dilihat</h3>
+                                    <a href="{{ route('activity.index', ['tab' => 'recent']) }}">Lihat Semua &rarr;</a>
                                 </div>
                                 @if (count($recentSamples) > 0)
                                     <div class="account-mini-grid">

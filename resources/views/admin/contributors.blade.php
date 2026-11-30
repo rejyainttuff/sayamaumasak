@@ -4,7 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pengajuan Contributor — Admin Bali Culinary</title>
+    <title>Pengajuan Contributor | Bali Culinary</title>
+    <link rel="icon" type="image/png" href="{{ asset('Assets/images/baliculinarylogo.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -31,13 +32,21 @@
                 <div class="admin-card white">
                     <div class="admin-card-head" style="flex-wrap: wrap;">
                         <h2>Daftar Pengajuan Contributor</h2>
-                        <div class="admin-range-filters">
+                        <div class="admin-range-filters" role="group" aria-label="Filter status pengajuan contributor">
                             <a href="{{ route('admin.contributors.index', ['status' => 'all']) }}" class="pill-tag {{ $statusFilter === 'all' ? 'active' : '' }}">Semua ({{ $counts['all'] }})</a>
-                            <a href="{{ route('admin.contributors.index', ['status' => 'pending']) }}" class="pill-tag {{ $statusFilter === 'pending' ? 'active' : '' }}">Pending ({{ $counts['pending'] }})</a>
-                            <a href="{{ route('admin.contributors.index', ['status' => 'approved']) }}" class="pill-tag {{ $statusFilter === 'approved' ? 'active' : '' }}">Approved ({{ $counts['approved'] }})</a>
-                            <a href="{{ route('admin.contributors.index', ['status' => 'rejected']) }}" class="pill-tag {{ $statusFilter === 'rejected' ? 'active' : '' }}">Rejected ({{ $counts['rejected'] }})</a>
+                            <a href="{{ route('admin.contributors.index', ['status' => 'pending']) }}" class="pill-tag {{ $statusFilter === 'pending' ? 'active' : '' }}">Menunggu ({{ $counts['pending'] }})</a>
+                            <a href="{{ route('admin.contributors.index', ['status' => 'approved']) }}" class="pill-tag {{ $statusFilter === 'approved' ? 'active' : '' }}">Disetujui ({{ $counts['approved'] }})</a>
+                            <a href="{{ route('admin.contributors.index', ['status' => 'rejected']) }}" class="pill-tag {{ $statusFilter === 'rejected' ? 'active' : '' }}">Ditolak ({{ $counts['rejected'] }})</a>
                         </div>
                     </div>
+
+                    @php
+                        $statusLabels = [
+                            'pending' => 'Menunggu',
+                            'approved' => 'Disetujui',
+                            'rejected' => 'Ditolak',
+                        ];
+                    @endphp
 
                     @forelse ($requests as $req)
                         <div class="admin-approval-card">
@@ -47,7 +56,7 @@
                                         <h3 style="margin: 0; font-family: 'Playfair Display', serif; font-size: 19px; color: var(--terracotta);">
                                             {{ $req->user?->name ?? 'Pengguna' }}
                                         </h3>
-                                        <span class="status-pill {{ $req->status }}">{{ ucfirst($req->status) }}</span>
+                                        <span class="status-pill {{ $req->status }}">{{ $statusLabels[$req->status] ?? ucfirst((string) $req->status) }}</span>
                                     </div>
                                     <p style="margin: 4px 0 0; font-size: 12.5px; color: var(--muted);">
                                         Username: <strong>{{ $req->user?->display_username ?? '-' }}</strong> &middot;
@@ -104,6 +113,7 @@
             }
         });
     </script>
+    <script src="{{ asset('Assets/js/animations.js') }}" defer></script>
 </body>
 
 </html>

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Ajukan Jadi Contributor — Bali Culinary')
+@section('title', 'Ajukan Jadi Contributor | Bali Culinary')
 
 @section('content')
     <header class="bali-hero hero-create">
@@ -29,7 +29,7 @@
 
             @if ($user->isContributor() || $user->isAdmin())
                 <div class="alert-banner success">
-                    Akunmu sudah terdaftar sebagai <strong>{{ ucfirst($user->role) }}</strong> (Level {{ $user->contributor_level ?? 1 }}). Kamu dapat langsung mengelola kiriman di <a href="{{ route('submissions.index') }}">My Submissions</a>.
+                    Akunmu sudah terdaftar sebagai <strong>{{ ucfirst($user->role) }}</strong> (Level {{ $user->contributor_level ?? 1 }}). Kamu dapat langsung mengelola kiriman di <a href="{{ route('submissions.index') }}">Kiriman Saya</a>.
                 </div>
             @elseif ($latestRequest && $latestRequest->status === 'pending')
                 <div class="alert-banner success">

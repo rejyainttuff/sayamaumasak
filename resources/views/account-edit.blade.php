@@ -7,7 +7,7 @@
         <div class="bali-hero-inner">
             <div class="bali-hero-content">
                 <h1>Edit <span class="accent">Profil</span></h1>
-                <p>Perbarui nama tampilan, bio singkat, dan foto profil akun Bali Culinary kamu.</p>
+                <p>Ubah nama, bio singkat, atau foto profilmu di sini.</p>
                 <div class="bali-hero-actions">
                     <a href="{{ route('account') }}" class="pill-tag">&larr; Kembali ke Akun</a>
                 </div>
@@ -60,9 +60,9 @@
                         <textarea id="bio" name="bio" rows="4" class="form-control" placeholder="Ceritakan sedikit tentang dirimu dan kuliner Bali favoritmu...">{{ old('bio', $user->bio) }}</textarea>
                     </div>
 
-                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                        <button type="submit" class="btn-terracotta rect">Simpan Perubahan</button>
-                        <a href="{{ route('account') }}" class="btn-white">Batal</a>
+                    <div class="profile-edit-actions">
+                        <button type="submit" class="btn-terracotta rect profile-edit-btn">Simpan Perubahan</button>
+                        <a href="{{ route('account') }}" class="btn-white profile-edit-btn">Batal</a>
                     </div>
                 </form>
             </div>

@@ -29,7 +29,7 @@ class RecipeController extends Controller
         ]);
 
         $user = auth()->user();
-        if (! $recipe->isApproved() && (! $user || (! $user->isAdmin() && $user->id !== $recipe->user_id))) {
+        if (! $recipe->isApproved() && (! $user || (! $user->isAdmin() && ! $user->isHelper() && $user->id !== $recipe->user_id))) {
             abort(404);
         }
 

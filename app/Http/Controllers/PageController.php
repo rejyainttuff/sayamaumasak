@@ -514,6 +514,7 @@ class PageController extends Controller
             'cook_time' => ['required', 'string', 'max:60'],
             'servings' => ['nullable', 'string', 'max:40'],
             'video_url' => ['nullable', 'string', 'max:255'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'description' => ['required', 'string', 'max:1000'],
             'ingredients' => ['required', 'string', 'max:2000'],
             'steps' => ['required', 'array', 'min:1'],
@@ -539,8 +540,8 @@ class PageController extends Controller
         $cookTimeMinutes = (int) preg_replace('/\D+/', '', $validated['cook_time']);
         $cookTimeMinutes = $cookTimeMinutes > 0 ? $cookTimeMinutes : null;
 
-        $servings = $validated['servings']
-            ? (int) preg_replace('/\D+/', '', $validated['servings'])
+        $servings = ! empty($validated['servings'])
+            ? (int) preg_replace('/\D+/', '', (string) $validated['servings'])
             : 4;
         $servings = $servings > 0 ? $servings : 4;
 
@@ -559,27 +560,51 @@ class PageController extends Controller
             ? 'draft'
             : ($user->isAdmin() ? 'approved' : 'pending');
 
+        $thumbnailPath = null;
+        if ($request->hasFile('photo')) {
+            $storedPhoto = $request->file('photo')->store('foods', 'public');
+            if ($storedPhoto !== false) {
+                $thumbnailPath = '/storage/'.$storedPhoto;
+            }
+        }
+
         DB::transaction(function () use (
             $validated,
             $slug,
             $user,
             $approvalStatus,
+            $thumbnailPath,
             $cookTimeMinutes,
             $servings,
             $ingredients,
             $steps
         ) {
-            $category = Category::firstOrCreate(['name' => trim($validated['category'])]);
+            $categoryName = trim($validated['category']);
+            $category = Category::firstOrCreate(
+                ['name' => $categoryName],
+                ['slug' => Str::slug($categoryName) ?: 'kategori-'.strtolower(Str::random(4))]
+            );
+
+            $foodDefaults = [
+                'user_id' => $user?->id,
+                'slug' => $slug,
+                'category_id' => $category->id,
+                'origin_area' => trim($validated['region']),
+                'short_description' => $validated['description'],
+                'thumbnail' => $thumbnailPath,
+            ];
+            if (Schema::hasColumn('foods', 'approval_status')) {
+                $foodDefaults['approval_status'] = $approvalStatus === 'approved' ? 'approved' : 'pending';
+            }
 
             $food = Food::firstOrCreate(
                 ['name' => trim($validated['name'])],
-                [
-                    'slug' => $slug,
-                    'category_id' => $category->id,
-                    'origin_area' => trim($validated['region']),
-                    'short_description' => $validated['description'],
-                ]
+                $foodDefaults
             );
+
+            if (! $food->wasRecentlyCreated && $thumbnailPath !== null && empty($food->thumbnail)) {
+                $food->update(['thumbnail' => $thumbnailPath]);
+            }
 
             $recipe = Recipe::create([
                 'user_id' => $user?->id,
@@ -612,7 +637,7 @@ class PageController extends Controller
         });
 
         $successMsg = $approvalStatus === 'draft'
-            ? 'Draft resep "'.$validated['name'].'" berhasil disimpan. Anda dapat melanjutkannya kapan saja di My Submissions.'
+            ? 'Draft resep "'.$validated['name'].'" berhasil disimpan. Anda dapat melanjutkannya kapan saja di Kiriman Saya.'
             : ($approvalStatus === 'approved'
                 ? 'Resep "'.$validated['name'].'" berhasil ditambahkan dan dipublikasikan!'
                 : 'Resep "'.$validated['name'].'" berhasil dikirim dan menunggu persetujuan admin!');
@@ -1038,6 +1063,340 @@ class PageController extends Controller
             : null;
 
         return view('account', compact('profile', 'foods', 'favoriteSamples', 'recentSamples', 'reviews', 'contributorRequest'));
+    }
+
+    public function myActivity(Request $request): View
+    {
+        $user = $request->user();
+        $tabParam = strtolower(trim((string) $request->query('tab', 'favorites')));
+        $activeTab = in_array($tabParam, ['favorites', 'reviews', 'recent'], true) ? $tabParam : 'favorites';
+
+        $allFoods = $this->getAllCulinaryData();
+        $foodsBySlug = collect($allFoods)->keyBy('slug');
+
+        $favoriteFoods = [];
+        if ($this->hasDatabaseTable('foods') && $this->hasDatabaseTable('food_user')) {
+            $favoriteFoods = $user->favoriteFoods()
+                ->with('category')
+                ->latest('food_user.created_at')
+                ->get()
+                ->map(function (Food $food) use ($foodsBySlug): array {
+                    $catalogEntry = $foodsBySlug->get($food->slug);
+
+                    return [
+                        'name' => $food->name,
+                        'slug' => $food->slug,
+                        'image' => $food->thumbnail ?: ($catalogEntry['image'] ?? null),
+                        'region' => $food->origin_area ?: ($catalogEntry['region'] ?? 'Bali'),
+                        'category' => $food->category?->name ?: ($catalogEntry['category'] ?? 'Kuliner Bali'),
+                        'description' => $food->short_description ?: ($catalogEntry['description'] ?? ''),
+                    ];
+                })
+                ->all();
+        }
+
+        $userReviews = [];
+        if ($this->hasDatabaseTable('reviews') && $this->hasDatabaseTable('foods')) {
+            $userReviews = $user->reviews()
+                ->with('food')
+                ->latest()
+                ->get()
+                ->map(fn (Review $review): array => [
+                    'id' => $review->id,
+                    'dish' => $review->food?->name ?? 'Kuliner Bali',
+                    'slug' => $review->food?->slug ?? '',
+                    'rating' => (int) $review->rating,
+                    'comment' => (string) ($review->comment ?? ''),
+                    'feedback_reasons' => is_array($review->feedback_reasons) ? $review->feedback_reasons : [],
+                    'feedback_other' => (string) ($review->feedback_other ?? ''),
+                    'date' => $review->created_at ? $review->created_at->format('d M Y, H:i') : '-',
+                ])
+                ->all();
+        }
+
+        $recentSlugs = $request->session()->get('recently_viewed_user_'.$user->id, []);
+        $recentlyViewedFoods = collect(is_array($recentSlugs) ? $recentSlugs : [])
+            ->map(fn (string $slug) => $foodsBySlug->get($slug))
+            ->filter()
+            ->values()
+            ->all();
+
+        return view('activity', compact(
+            'activeTab',
+            'favoriteFoods',
+            'userReviews',
+            'recentlyViewedFoods'
+        ));
+    }
+
+    public function helperDashboard(Request $request): View
+    {
+        $helper = $request->user();
+        $range = $request->query('range') === '30d' ? '30d' : '7d';
+
+        $pendingRecipesCount = Schema::hasTable('recipes')
+            ? Recipe::where('approval_status', 'pending')->count()
+            : 0;
+        $pendingStoriesCount = Schema::hasTable('culinary_stories')
+            ? CulinaryStory::where('approval_status', 'pending')->count()
+            : 0;
+        $approvedRecipesCount = Schema::hasTable('recipes')
+            ? Recipe::where('approval_status', 'approved')->count()
+            : 0;
+        $rejectedRecipesCount = Schema::hasTable('recipes')
+            ? Recipe::where('approval_status', 'rejected')->count()
+            : 0;
+
+        $ownRecipesCount = Schema::hasTable('recipes')
+            ? Recipe::where('user_id', $helper->id)->count()
+            : 0;
+        $ownStoriesCount = Schema::hasTable('culinary_stories')
+            ? CulinaryStory::where('user_id', $helper->id)->count()
+            : 0;
+
+        $statCards = [
+            'pending' => [
+                'label' => 'Pengajuan Menunggu',
+                'total' => $pendingRecipesCount + $pendingStoriesCount,
+                'tone' => 'neutral',
+                'caption' => $pendingRecipesCount.' resep, '.$pendingStoriesCount.' cerita menunggu tinjauan',
+            ],
+            'approved_recipes' => [
+                'label' => 'Resep Disetujui',
+                'total' => $approvedRecipesCount,
+                'tone' => 'positive',
+                'caption' => 'Resep terpublikasi di katalog publik',
+            ],
+            'rejected_recipes' => [
+                'label' => 'Resep Ditolak',
+                'total' => $rejectedRecipesCount,
+                'tone' => 'caution',
+                'caption' => 'Resep perlu revisi atau ditolak',
+            ],
+            'my_submissions' => [
+                'label' => 'Kiriman Saya',
+                'total' => $ownRecipesCount + $ownStoriesCount,
+                'tone' => 'neutral',
+                'caption' => $ownRecipesCount.' resep, '.$ownStoriesCount.' cerita kuliner milik Anda',
+            ],
+        ];
+
+        $visitChart = $this->buildHelperVisitChart($helper, $range);
+        $recentActivities = $this->buildHelperRecentActivities($helper);
+
+        $quickLinks = [
+            [
+                'title' => 'Persetujuan Resep',
+                'description' => 'Tinjau, edit, setujui, atau tolak pengajuan resep dari kontributor.',
+                'badge' => $pendingRecipesCount.' menunggu',
+                'url' => route('admin.recipes.approvals'),
+            ],
+            [
+                'title' => 'Manajemen Cerita',
+                'description' => 'Periksa cerita kuliner Bali, galeri foto pendukung, dan status publikasi.',
+                'badge' => $pendingStoriesCount.' menunggu',
+                'url' => route('admin.stories.index'),
+            ],
+            [
+                'title' => 'Kiriman Saya',
+                'description' => 'Kelola draft resep, cerita kuliner, progres level, serta revisi kiriman Anda.',
+                'badge' => ($ownRecipesCount + $ownStoriesCount).' kiriman',
+                'url' => route('submissions.index'),
+            ],
+        ];
+
+        return view('helper.dashboard', compact(
+            'helper',
+            'statCards',
+            'visitChart',
+            'recentActivities',
+            'quickLinks'
+        ));
+    }
+
+    /**
+     * Build visit statistics strictly for published content submitted by the given Helper.
+     *
+     * @return array{range: string, labels: array<int, string>, food_visits: array<int, int>, story_visits: array<int, int>, total_visits: int, total_food_visits: int, total_story_visits: int, published_foods_count: int, published_stories_count: int}
+     */
+    private function buildHelperVisitChart(User $helper, string $range): array
+    {
+        $days = $range === '30d' ? 30 : 7;
+        $labels = [];
+        $foodVisitsSeries = [];
+        $storyVisitsSeries = [];
+
+        $foodAndRecipePaths = [];
+        $publishedFoodsCount = 0;
+
+        if (Schema::hasTable('foods')) {
+            $ownFoodsQuery = Food::where('user_id', $helper->id);
+            if (Schema::hasColumn('foods', 'approval_status')) {
+                $ownFoodsQuery->where('approval_status', 'approved');
+            }
+            foreach ($ownFoodsQuery->get(['id', 'slug']) as $food) {
+                if (! empty($food->slug)) {
+                    $foodAndRecipePaths['/food-detail/'.$food->slug] = true;
+                }
+            }
+        }
+
+        if (Schema::hasTable('recipes')) {
+            $approvedOwnRecipes = Recipe::with('food')
+                ->where('user_id', $helper->id)
+                ->where('approval_status', 'approved')
+                ->get();
+
+            foreach ($approvedOwnRecipes as $recipe) {
+                $foodAndRecipePaths['/recipes/'.$recipe->id] = true;
+                if ($recipe->food && ! empty($recipe->food->slug)) {
+                    $foodIsApproved = ! Schema::hasColumn('foods', 'approval_status')
+                        || $recipe->food->approval_status === 'approved';
+                    if ($foodIsApproved) {
+                        $foodAndRecipePaths['/food-detail/'.$recipe->food->slug] = true;
+                    }
+                }
+            }
+        }
+
+        $publishedFoodsCount = count($foodAndRecipePaths);
+
+        $storyPaths = [];
+        if (Schema::hasTable('culinary_stories')) {
+            $ownStoriesQuery = CulinaryStory::where('user_id', $helper->id);
+            if (Schema::hasColumn('culinary_stories', 'approval_status')) {
+                $ownStoriesQuery->where('approval_status', 'approved');
+            }
+            foreach ($ownStoriesQuery->get(['slug']) as $story) {
+                if (! empty($story->slug)) {
+                    $storyPaths['/stories/'.$story->slug] = true;
+                }
+            }
+        }
+
+        $publishedStoriesCount = count($storyPaths);
+        $foodPathList = array_keys($foodAndRecipePaths);
+        $storyPathList = array_keys($storyPaths);
+        $allOwnedPaths = array_values(array_unique(array_merge($foodPathList, $storyPathList)));
+
+        $foodCountsByDay = [];
+        $storyCountsByDay = [];
+
+        if ($allOwnedPaths !== [] && Schema::hasTable('site_visits')) {
+            $start = Carbon::now()->startOfDay()->subDays($days - 1);
+            $end = Carbon::now()->endOfDay();
+
+            $visits = SiteVisit::whereDate('visit_date', '>=', $start->toDateString())
+                ->whereDate('visit_date', '<=', $end->toDateString())
+                ->whereIn('path', $allOwnedPaths)
+                ->get(['visit_date', 'path']);
+
+            foreach ($visits as $visit) {
+                $dayKey = Carbon::parse($visit->visit_date)->format('Y-m-d');
+                $path = (string) $visit->path;
+
+                if (isset($foodAndRecipePaths[$path])) {
+                    $foodCountsByDay[$dayKey] = ($foodCountsByDay[$dayKey] ?? 0) + 1;
+                } elseif (isset($storyPaths[$path])) {
+                    $storyCountsByDay[$dayKey] = ($storyCountsByDay[$dayKey] ?? 0) + 1;
+                }
+            }
+        }
+
+        for ($i = $days - 1; $i >= 0; $i--) {
+            $day = Carbon::now()->startOfDay()->subDays($i);
+            $key = $day->format('Y-m-d');
+            $labels[] = $day->format('d M');
+            $foodVisitsSeries[] = (int) ($foodCountsByDay[$key] ?? 0);
+            $storyVisitsSeries[] = (int) ($storyCountsByDay[$key] ?? 0);
+        }
+
+        $totalFoodVisits = array_sum($foodVisitsSeries);
+        $totalStoryVisits = array_sum($storyVisitsSeries);
+
+        return [
+            'range' => $range,
+            'labels' => $labels,
+            'food_visits' => $foodVisitsSeries,
+            'story_visits' => $storyVisitsSeries,
+            'total_visits' => $totalFoodVisits + $totalStoryVisits,
+            'total_food_visits' => $totalFoodVisits,
+            'total_story_visits' => $totalStoryVisits,
+            'published_foods_count' => $publishedFoodsCount,
+            'published_stories_count' => $publishedStoriesCount,
+        ];
+    }
+
+    /**
+     * Build recent moderation and submission activities relevant to the Helper role.
+     *
+     * @return array<int, array{type: string, text: string, time: string, timestamp: int}>
+     */
+    private function buildHelperRecentActivities(User $helper): array
+    {
+        $items = [];
+        $statusMap = [
+            'pending' => 'Menunggu',
+            'approved' => 'Disetujui',
+            'rejected' => 'Ditolak',
+            'draft' => 'Draft',
+        ];
+
+        if (Schema::hasTable('recipes')) {
+            foreach (Recipe::with('user')->latest('updated_at')->take(6)->get() as $recipe) {
+                $statusKey = (string) ($recipe->approval_status ?? 'pending');
+                $statusLabel = $statusMap[$statusKey] ?? ucfirst($statusKey);
+                $actor = $recipe->user?->name ?? 'Kontributor';
+                $stamp = $recipe->updated_at ?? $recipe->created_at;
+
+                if ((int) $recipe->user_id === (int) $helper->id) {
+                    $text = 'Kiriman resep Anda "'.$recipe->title.'" berstatus '.$statusLabel.'.';
+                } elseif ($statusKey === 'approved') {
+                    $text = 'Resep "'.$recipe->title.'" oleh '.$actor.' telah disetujui.';
+                } elseif ($statusKey === 'rejected') {
+                    $text = 'Resep "'.$recipe->title.'" oleh '.$actor.' ditolak.';
+                } else {
+                    $text = 'Pengajuan resep "'.$recipe->title.'" oleh '.$actor.' menunggu tinjauan.';
+                }
+
+                $items[] = [
+                    'type' => 'recipe',
+                    'text' => $text,
+                    'time' => $stamp ? $stamp->diffForHumans() : '-',
+                    'timestamp' => $stamp ? $stamp->getTimestamp() : 0,
+                ];
+            }
+        }
+
+        if (Schema::hasTable('culinary_stories')) {
+            foreach (CulinaryStory::with('user')->latest('updated_at')->take(6)->get() as $story) {
+                $statusKey = (string) ($story->approval_status ?? 'pending');
+                $statusLabel = $statusMap[$statusKey] ?? ucfirst($statusKey);
+                $actor = $story->user?->name ?? 'Kontributor';
+                $stamp = $story->updated_at ?? $story->created_at;
+
+                if ((int) $story->user_id === (int) $helper->id) {
+                    $text = 'Kiriman cerita Anda "'.$story->title.'" berstatus '.$statusLabel.'.';
+                } elseif ($statusKey === 'approved') {
+                    $text = 'Cerita kuliner "'.$story->title.'" oleh '.$actor.' telah disetujui.';
+                } elseif ($statusKey === 'rejected') {
+                    $text = 'Cerita kuliner "'.$story->title.'" oleh '.$actor.' ditolak.';
+                } else {
+                    $text = 'Cerita kuliner "'.$story->title.'" oleh '.$actor.' menunggu tinjauan.';
+                }
+
+                $items[] = [
+                    'type' => 'story',
+                    'text' => $text,
+                    'time' => $stamp ? $stamp->diffForHumans() : '-',
+                    'timestamp' => $stamp ? $stamp->getTimestamp() : 0,
+                ];
+            }
+        }
+
+        usort($items, fn (array $a, array $b): int => $b['timestamp'] <=> $a['timestamp']);
+
+        return array_slice($items, 0, 7);
     }
 
     public function editProfile(): View
@@ -1522,7 +1881,8 @@ class PageController extends Controller
             $start = Carbon::now()->startOfMonth()->subMonths(11);
             $end = Carbon::now()->endOfMonth();
 
-            $countsByMonth = SiteVisit::whereBetween('visit_date', [$start->toDateString(), $end->toDateString()])
+            $countsByMonth = SiteVisit::whereDate('visit_date', '>=', $start->toDateString())
+                ->whereDate('visit_date', '<=', $end->toDateString())
                 ->get(['visit_date'])
                 ->groupBy(fn (SiteVisit $visit): string => Carbon::parse($visit->visit_date)->format('Y-m'))
                 ->map(fn ($group): int => $group->count());
@@ -1545,7 +1905,8 @@ class PageController extends Controller
         $start = Carbon::now()->startOfDay()->subDays($days - 1);
         $end = Carbon::now()->endOfDay();
 
-        $countsByDay = SiteVisit::whereBetween('visit_date', [$start->toDateString(), $end->toDateString()])
+        $countsByDay = SiteVisit::whereDate('visit_date', '>=', $start->toDateString())
+            ->whereDate('visit_date', '<=', $end->toDateString())
             ->get(['visit_date'])
             ->groupBy(fn (SiteVisit $visit): string => Carbon::parse($visit->visit_date)->format('Y-m-d'))
             ->map(fn ($group): int => $group->count());

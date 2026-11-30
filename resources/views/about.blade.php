@@ -20,7 +20,7 @@
 
         <div class="recipe-container">
             <p style="font-size: 13px; color: var(--muted); margin: 0 0 18px;">
-                Klik salah satu kartu di bawah untuk membaca informasi lengkap secara mendalam.
+                Pilih salah satu kartu di bawah untuk mengenal Bali Culinary lebih dekat.
             </p>
 
             {{-- 2 Top Cards matching about-desain.png --}}
@@ -89,17 +89,30 @@
                 <p class="about-card-summary" style="text-align: center; max-width: 680px; margin: 10px auto 0;">
                     Punya resep masakan tradisional khas Bali atau cerita dapur keluarga? Bagikan sekarang atau ajukan diri menjadi Contributor agar cita rasa Pulau Dewata tetap hidup.
                 </p>
-                <span class="about-card-hint" style="display: block; text-align: center;">Klik untuk cara berkontribusi &rarr;</span>
+                <div style="text-align: center; margin-top: 14px;">
+                    <button type="button" class="about-card-hint about-card-hint-btn">Klik untuk cara berkontribusi &rarr;</button>
+                </div>
 
                 <div class="about-card-full" style="text-align: center;">
-                    <p style="max-width: 640px; margin: 0 auto 16px;">
-                        Kamu dapat mulai dengan membuat akun, mengajukan izin kirim resep melalui halaman Contributor, serta membagikan resep keluarga autentik yang akan ditinjau oleh tim kami.
-                    </p>
-                    <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
-                        <a href="{{ route('recipe.create') }}" class="btn-terracotta sm">+ Bagikan Resep</a>
-                        <a href="{{ auth()->check() ? route('contributor.apply') : route('register') }}" class="pill-tag">Ajukan Jadi Contributor</a>
-                        <button type="button" class="btn-white" style="height: 36px;" data-expand-close>Tutup</button>
-                    </div>
+                    @auth
+                        <p style="max-width: 640px; margin: 0 auto 16px;">
+                            Kamu dapat mulai dengan mengajukan izin kirim resep melalui halaman Contributor, lalu membagikan resep keluarga autentik agar ditinjau tim kami.
+                        </p>
+                        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+                            <a href="{{ route('recipe.create') }}" class="btn-terracotta sm">+ Bagikan Resep</a>
+                            <a href="{{ route('contributor.apply') }}" class="pill-tag">Ajukan Jadi Contributor</a>
+                            <button type="button" class="btn-white" style="height: 38px;" data-expand-close>Tutup</button>
+                        </div>
+                    @else
+                        <p style="max-width: 640px; margin: 0 auto 16px;">
+                            Untuk membagikan resep atau cerita kuliner Bali, silakan masuk ke akunmu atau daftar terlebih dahulu. Setelah masuk, kamu dapat mengajukan diri menjadi Contributor.
+                        </p>
+                        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+                            <a href="{{ route('login') }}" class="btn-terracotta sm">Masuk untuk Berkontribusi</a>
+                            <a href="{{ route('register') }}" class="pill-tag">Daftar Akun</a>
+                            <button type="button" class="btn-white" style="height: 38px;" data-expand-close>Tutup</button>
+                        </div>
+                    @endauth
                 </div>
             </article>
         </div>

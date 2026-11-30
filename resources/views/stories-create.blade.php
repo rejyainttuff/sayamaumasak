@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Kirim Cerita Kuliner Lengkap — Bali Culinary')
+@section('title', 'Kirim Cerita Kuliner Lengkap | Bali Culinary')
 
 @section('content')
     <header class="bali-hero hero-create">
@@ -10,7 +10,7 @@
                 <h1>Kirim Cerita <span class="accent">Kuliner</span></h1>
                 <p>Bagikan sejarah, tradisi, galeri foto, dan video dokumenter kuliner tradisional Bali.</p>
                 <div class="bali-hero-actions">
-                    <a href="{{ route('submissions.index') }}" class="pill-tag">&larr; Kembali ke My Submissions</a>
+                    <a href="{{ route('submissions.index') }}" class="pill-tag">&larr; Kembali ke Kiriman Saya</a>
                 </div>
             </div>
         </div>

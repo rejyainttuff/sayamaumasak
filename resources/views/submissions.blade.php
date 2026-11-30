@@ -1,15 +1,15 @@
 @extends('layouts.app')
 
-@section('title', 'My Submissions — Bali Culinary')
+@section('title', 'Kiriman Saya | Bali Culinary')
 
 @section('content')
     <header class="bali-hero hero-dashboard">
         <div class="bali-hero-inner">
             <div class="bali-hero-content">
-                <h1>My <span class="accent">Submissions</span></h1>
+                <h1>Kiriman <span class="accent">Saya</span></h1>
                 <p>Kelola draft, pantau status pengajuan resep, perbaiki resep yang ditolak, dan lihat progres level kamu.</p>
                 <div class="bali-hero-actions">
-                    <a href="{{ route('account') }}" class="pill-tag">&larr; Kembali ke Akun</a>
+                    <a href="{{ route('account') }}" class="pill-tag">&larr; Kembali ke Profil Saya</a>
                 </div>
             </div>
         </div>
@@ -30,11 +30,20 @@
                     <a href="{{ route('contributor.apply') }}" class="btn-terracotta">Ajukan Izin Kirim Resep</a>
                 </div>
             @else
+                @php
+                    $submissionStatusLabels = [
+                        'pending' => 'Menunggu',
+                        'approved' => 'Disetujui',
+                        'rejected' => 'Ditolak',
+                        'draft' => 'Draft',
+                    ];
+                @endphp
+
                 @if ($contributorRequest)
                     <div class="admin-card white" style="margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
                         <div>
                             <strong style="font-size: 14px;">Status Pengajuan Izin Kirim Resep:</strong>
-                            <span class="status-pill {{ $contributorRequest->status }}">{{ ucfirst($contributorRequest->status) }}</span>
+                            <span class="status-pill {{ $contributorRequest->status }}">{{ $submissionStatusLabels[$contributorRequest->status] ?? ucfirst((string) $contributorRequest->status) }}</span>
                             @if ($contributorRequest->specialty)
                                 <div style="font-size: 12.5px; color: var(--muted); margin-top: 4px;">Bidang: {{ $contributorRequest->specialty }}</div>
                             @endif
@@ -128,7 +137,7 @@
                                 <div style="flex: 1; min-width: 220px;">
                                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                                         <strong style="font-size: 16px; font-family: 'Playfair Display', serif; color: var(--terracotta);">{{ $item->title }}</strong>
-                                        <span class="status-pill {{ $status }}">{{ ucfirst($status) }}</span>
+                                        <span class="status-pill {{ $status }}">{{ $submissionStatusLabels[$status] ?? ucfirst((string) $status) }}</span>
                                         @if (($item->revision_count ?? 0) > 0)
                                             <span style="font-size: 11px; color: var(--muted);">Revisi ke-{{ $item->revision_count }}</span>
                                         @endif
@@ -178,7 +187,7 @@
                                 <div style="flex: 1; min-width: 220px;">
                                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                                         <strong style="font-size: 16px; font-family: 'Playfair Display', serif; color: var(--terracotta);">{{ $item->title }}</strong>
-                                        <span class="status-pill {{ $status }}">{{ ucfirst($status) }}</span>
+                                        <span class="status-pill {{ $status }}">{{ $submissionStatusLabels[$status] ?? ucfirst((string) $status) }}</span>
                                     </div>
                                     <div style="font-size: 12px; color: var(--muted); margin-top: 4px;">
                                         {{ $item->food?->name ?? 'Cerita Kuliner Bali' }} &middot;

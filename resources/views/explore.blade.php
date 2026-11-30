@@ -57,7 +57,7 @@
                     <div class="featured-showcase-header">
                         <div>
                             <h2 id="featured-showcase-heading" class="section-heading">Sorotan Resep Pilihan</h2>
-                            <p class="featured-showcase-sub">Resep dengan ulasan terbaik komunitas bersama dua pilihan kurasi yang berganti setiap hari.</p>
+                            <p class="featured-showcase-sub">Hidangan dengan ulasan terbaik dari pembaca, ditemani dua resep pilihan yang berganti setiap hari.</p>
                         </div>
                     </div>
 
@@ -193,7 +193,7 @@
                     <div>
                         <h2 class="section-heading">Explore All Recipes</h2>
                         <p class="catalogue-header-sub">
-                            Telusuri seluruh katalog resep tradisional Bali menggunakan pencarian, filter kategori, waktu memasak, dan urutan di bawah ini.
+                            Cari resep tradisional Bali favoritmu berdasarkan kategori, daerah asal, waktu memasak, atau tingkat kesulitan.
                         </p>
                     </div>
 
