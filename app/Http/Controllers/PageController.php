@@ -1019,6 +1019,8 @@ class PageController extends Controller
             'avatar' => $user->avatar,
         ];
 
+        $foodsBySlug = collect($foods)->keyBy('slug');
+
         $favoriteSamples = [];
         if ($this->hasDatabaseTable('foods') && $this->hasDatabaseTable('food_user')) {
             $favoriteSamples = $user->favoriteFoods()
@@ -1028,13 +1030,12 @@ class PageController extends Controller
                 ->map(fn (Food $food): array => [
                     'name' => $food->name,
                     'slug' => $food->slug,
-                    'image' => $food->thumbnail ?: 'Assets/images/lawar.jpg',
+                    'image' => $food->thumbnail ?: ($foodsBySlug->get($food->slug)['image'] ?? 'Assets/images/lawar.jpg'),
                 ])
                 ->all();
         }
 
         $recentSlugs = session()->get('recently_viewed_user_'.$user->id, []);
-        $foodsBySlug = collect($foods)->keyBy('slug');
         $recentSamples = collect(is_array($recentSlugs) ? $recentSlugs : [])
             ->map(fn (string $slug) => $foodsBySlug->get($slug))
             ->filter()
@@ -1045,16 +1046,34 @@ class PageController extends Controller
         $reviews = [];
         if ($this->hasDatabaseTable('reviews') && $this->hasDatabaseTable('foods')) {
             $reviews = $user->reviews()
-                ->with('food')
+                ->with(['food.recipes.recipeSteps'])
                 ->latest()
                 ->get()
-                ->map(fn (Review $review): array => [
-                    'dish' => $review->food?->name ?? 'Kuliner Bali',
-                    'slug' => $review->food?->slug ?? '',
-                    'rating' => (int) $review->rating,
-                    'comment' => (string) ($review->comment ?? ''),
-                    'date' => $review->created_at ? $review->created_at->diffForHumans() : '-',
-                ])
+                ->map(function (Review $review) use ($foodsBySlug): array {
+                    $food = $review->food;
+                    $dishName = $food?->name ?? 'Kuliner Bali';
+                    $slug = $food?->slug ?? '';
+
+                    $image = $food?->thumbnail;
+                    if (! $image && $food && $food->relationLoaded('recipes')) {
+                        $image = $food->recipes
+                            ->flatMap(fn ($r) => $r->recipeSteps)
+                            ->first(fn ($s) => ! empty($s->image))
+                            ?->image;
+                    }
+                    if (! $image && $slug !== '') {
+                        $image = $foodsBySlug->get($slug)['image'] ?? null;
+                    }
+
+                    return [
+                        'dish' => $dishName,
+                        'slug' => $slug,
+                        'image' => $image ?: 'Assets/images/foods/tipat.jpg',
+                        'rating' => (int) $review->rating,
+                        'comment' => (string) ($review->comment ?? ''),
+                        'date' => $review->created_at ? $review->created_at->diffForHumans() : '-',
+                    ];
+                })
                 ->all();
         }
 
@@ -1098,19 +1117,37 @@ class PageController extends Controller
         $userReviews = [];
         if ($this->hasDatabaseTable('reviews') && $this->hasDatabaseTable('foods')) {
             $userReviews = $user->reviews()
-                ->with('food')
+                ->with(['food.recipes.recipeSteps'])
                 ->latest()
                 ->get()
-                ->map(fn (Review $review): array => [
-                    'id' => $review->id,
-                    'dish' => $review->food?->name ?? 'Kuliner Bali',
-                    'slug' => $review->food?->slug ?? '',
-                    'rating' => (int) $review->rating,
-                    'comment' => (string) ($review->comment ?? ''),
-                    'feedback_reasons' => is_array($review->feedback_reasons) ? $review->feedback_reasons : [],
-                    'feedback_other' => (string) ($review->feedback_other ?? ''),
-                    'date' => $review->created_at ? $review->created_at->format('d M Y, H:i') : '-',
-                ])
+                ->map(function (Review $review) use ($foodsBySlug): array {
+                    $food = $review->food;
+                    $dishName = $food?->name ?? 'Kuliner Bali';
+                    $slug = $food?->slug ?? '';
+
+                    $image = $food?->thumbnail;
+                    if (! $image && $food && $food->relationLoaded('recipes')) {
+                        $image = $food->recipes
+                            ->flatMap(fn ($r) => $r->recipeSteps)
+                            ->first(fn ($s) => ! empty($s->image))
+                            ?->image;
+                    }
+                    if (! $image && $slug !== '') {
+                        $image = $foodsBySlug->get($slug)['image'] ?? null;
+                    }
+
+                    return [
+                        'id' => $review->id,
+                        'dish' => $dishName,
+                        'slug' => $slug,
+                        'image' => $image ?: 'Assets/images/foods/tipat.jpg',
+                        'rating' => (int) $review->rating,
+                        'comment' => (string) ($review->comment ?? ''),
+                        'feedback_reasons' => is_array($review->feedback_reasons) ? $review->feedback_reasons : [],
+                        'feedback_other' => (string) ($review->feedback_other ?? ''),
+                        'date' => $review->created_at ? $review->created_at->format('d M Y, H:i') : '-',
+                    ];
+                })
                 ->all();
         }
 

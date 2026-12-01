@@ -82,14 +82,18 @@
                                 <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
                                     <a href="{{ route('recipes.show', $recipe) }}" class="action-btn review">Detail</a>
                                     <a href="{{ route('recipes.edit', $recipe) }}" class="pill-tag">Edit</a>
-                                    @if (! $recipe->isApproved())
+                                    @php
+                                        $canApproveRecipe = auth()->user()?->isAdmin() ? ! $recipe->isApproved() : $recipe->isPending();
+                                        $canRejectRecipe = auth()->user()?->isAdmin() ? ! $recipe->isRejected() : $recipe->isPending();
+                                    @endphp
+                                    @if ($canApproveRecipe)
                                         <form action="{{ route('recipes.approve', $recipe) }}" method="POST">
                                             @csrf
                                             @method('PATCH')
                                             <button type="submit" class="action-btn approve">Setujui</button>
                                         </form>
                                     @endif
-                                    @if (! $recipe->isRejected())
+                                    @if ($canRejectRecipe)
                                         <form action="{{ route('recipes.reject', $recipe) }}" method="POST" style="display: inline-flex; gap: 4px; align-items: center;">
                                             @csrf
                                             @method('PATCH')

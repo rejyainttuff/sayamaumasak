@@ -80,14 +80,18 @@
 
                                 <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
                                     <a href="{{ route('stories.show', $story->slug) }}" class="action-btn review">Lihat Detail</a>
-                                    @if ($status !== 'approved')
+                                    @php
+                                        $canApproveStory = auth()->user()?->isAdmin() ? ($status !== 'approved') : ($status === 'pending');
+                                        $canRejectStory = auth()->user()?->isAdmin() ? ($status !== 'rejected') : ($status === 'pending');
+                                    @endphp
+                                    @if ($canApproveStory)
                                         <form action="{{ route('admin.stories.approve', $story) }}" method="POST">
                                             @csrf
                                             @method('PATCH')
                                             <button type="submit" class="action-btn approve">Setujui</button>
                                         </form>
                                     @endif
-                                    @if ($status !== 'rejected')
+                                    @if ($canRejectStory)
                                         <form action="{{ route('admin.stories.reject', $story) }}" method="POST" style="display: inline-flex; gap: 4px; align-items: center;">
                                             @csrf
                                             @method('PATCH')

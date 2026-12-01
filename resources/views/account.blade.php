@@ -3,6 +3,30 @@
 @section('title', 'Akun Saya | Bali Culinary')
 @section('hide_main_nav', '1')
 
+@php
+    $resolveAccountThumb = static function (?string $rawPath): ?string {
+        if (! is_string($rawPath) || trim($rawPath) === '') {
+            return null;
+        }
+        $trimmed = trim($rawPath);
+        if (str_starts_with($trimmed, 'http://') || str_starts_with($trimmed, 'https://')) {
+            return $trimmed;
+        }
+        $clean = ltrim($trimmed, '/');
+        if ($clean !== '' && is_file(public_path($clean))) {
+            return asset($clean);
+        }
+        if (str_starts_with($clean, 'storage/')) {
+            $diskPath = substr($clean, strlen('storage/'));
+            if (\Illuminate\Support\Facades\Storage::disk('public')->exists($diskPath)) {
+                return asset($clean);
+            }
+        }
+
+        return null;
+    };
+@endphp
+
 @section('content')
     {{-- Simplified Account Search Navigation ("Cari Apapun") --}}
     <header class="account-search-topbar">
@@ -127,8 +151,15 @@
                                 @if (count($favoriteSamples) > 0)
                                     <div class="account-mini-grid">
                                         @foreach ($favoriteSamples as $fav)
+                                            @php $favThumb = $resolveAccountThumb($fav['image'] ?? null); @endphp
                                             <a href="{{ route('food.detail', $fav['slug']) }}" class="account-mini-item">
-                                                <div class="account-mini-thumb">{{ $fav['name'] }}</div>
+                                                <div class="account-mini-thumb">
+                                                    @if ($favThumb)
+                                                        <img src="{{ $favThumb }}" alt="{{ $fav['name'] }}" width="68" height="68" loading="lazy" style="width: 100%; height: 100%; object-fit: cover;">
+                                                    @else
+                                                        <span>{{ Str::limit($fav['name'], 10, '') }}</span>
+                                                    @endif
+                                                </div>
                                                 <span>{{ $fav['name'] }}</span>
                                             </a>
                                         @endforeach
@@ -145,9 +176,18 @@
                                     <a href="{{ route('activity.index', ['tab' => 'reviews']) }}">Lihat Semua &rarr;</a>
                                 </div>
                                 @if (count($reviews) > 0)
-                                    @php $latestReview = $reviews[0]; @endphp
+                                    @php
+                                        $latestReview = $reviews[0];
+                                        $reviewThumb = $resolveAccountThumb($latestReview['image'] ?? null);
+                                    @endphp
                                     <div class="account-review-preview">
-                                        <div class="account-mini-thumb" style="height: 76px;">{{ $latestReview['dish'] }}</div>
+                                        <div class="account-mini-thumb" style="height: 76px; width: 100%; min-width: 76px;">
+                                            @if ($reviewThumb)
+                                                <img src="{{ $reviewThumb }}" alt="{{ $latestReview['dish'] }}" width="76" height="76" loading="lazy" style="width: 100%; height: 100%; object-fit: cover; border-radius: 8px;">
+                                            @else
+                                                <span>{{ Str::limit($latestReview['dish'], 10, '') }}</span>
+                                            @endif
+                                        </div>
                                         <div>
                                             <strong style="font-family: 'Playfair Display', serif; font-size: 16px; color: var(--terracotta);">{{ $latestReview['dish'] }}</strong>
                                             <div style="color: var(--star); font-size: 13px; margin: 2px 0;">
@@ -174,8 +214,15 @@
                                 @if (count($recentSamples) > 0)
                                     <div class="account-mini-grid">
                                         @foreach ($recentSamples as $recent)
+                                            @php $recentThumb = $resolveAccountThumb($recent['image'] ?? null); @endphp
                                             <a href="{{ route('food.detail', $recent['slug']) }}" class="account-mini-item">
-                                                <div class="account-mini-thumb">{{ $recent['name'] }}</div>
+                                                <div class="account-mini-thumb">
+                                                    @if ($recentThumb)
+                                                        <img src="{{ $recentThumb }}" alt="{{ $recent['name'] }}" width="68" height="68" loading="lazy" style="width: 100%; height: 100%; object-fit: cover;">
+                                                    @else
+                                                        <span>{{ Str::limit($recent['name'], 10, '') }}</span>
+                                                    @endif
+                                                </div>
                                                 <span>{{ $recent['name'] }}</span>
                                             </a>
                                         @endforeach

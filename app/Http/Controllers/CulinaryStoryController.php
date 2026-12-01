@@ -110,8 +110,13 @@ class CulinaryStoryController extends Controller
         return view('admin.stories', compact('stories', 'statusFilter', 'counts'));
     }
 
-    public function approve(CulinaryStory $story): RedirectResponse
+    public function approve(Request $request, CulinaryStory $story): RedirectResponse
     {
+        $user = $request->user();
+        if ($user && $user->isHelper() && $story->approval_status !== 'pending') {
+            abort(403, 'Helper hanya dapat menyetujui cerita kuliner yang berstatus Menunggu (Pending).');
+        }
+
         $story->update([
             'approval_status' => 'approved',
             'rejection_reason' => null,
@@ -122,6 +127,15 @@ class CulinaryStoryController extends Controller
 
     public function reject(Request $request, CulinaryStory $story): RedirectResponse
     {
+        $user = $request->user();
+        if ($user && $user->isHelper() && $story->approval_status === 'approved') {
+            abort(403, 'Helper tidak dapat menolak cerita kuliner yang sudah disetujui.');
+        }
+
+        if ($user && $user->isHelper() && $story->approval_status !== 'pending') {
+            abort(403, 'Helper hanya dapat menolak cerita kuliner yang berstatus Menunggu (Pending).');
+        }
+
         $validated = $request->validate([
             'rejection_reason' => ['nullable', 'string', 'max:1000'],
         ]);

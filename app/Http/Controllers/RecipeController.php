@@ -258,8 +258,13 @@ class RecipeController extends Controller
         return redirect()->route('submissions.index')->with('success', $msg);
     }
 
-    public function approve(Recipe $recipe)
+    public function approve(Request $request, Recipe $recipe)
     {
+        $user = $request->user();
+        if ($user && $user->isHelper() && ! $recipe->isPending()) {
+            abort(403, 'Helper hanya dapat menyetujui resep yang berstatus Menunggu (Pending).');
+        }
+
         $recipe->update([
             'approval_status' => 'approved',
             'rejection_reason' => null,
@@ -280,6 +285,15 @@ class RecipeController extends Controller
 
     public function reject(Request $request, Recipe $recipe)
     {
+        $user = $request->user();
+        if ($user && $user->isHelper() && $recipe->isApproved()) {
+            abort(403, 'Helper tidak dapat menolak resep yang sudah disetujui.');
+        }
+
+        if ($user && $user->isHelper() && ! $recipe->isPending()) {
+            abort(403, 'Helper hanya dapat menolak resep yang berstatus Menunggu (Pending).');
+        }
+
         $validated = $request->validate([
             'rejection_reason' => ['nullable', 'string', 'max:1000'],
         ]);

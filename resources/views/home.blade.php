@@ -17,7 +17,7 @@
             <div class="bali-hero-content">
                 <span class="editorial-kicker">Panduan Kuliner Tradisional Pulau Dewata</span>
                 <h1>Dari Rasa<br>Ke <span class="accent">Hati</span></h1>
-                <p>Jelajahi kekayaan kuliner Bali melalui resep autentik, sejarah dapur, dan tradisi yang hidup dari generasi ke generasi.</p>
+                <p>Kenali lebih dekat kekayaan kuliner Bali lewat resep-resep tradisional, cerita di balik setiap hidangan, serta warisan budaya yang terus dijaga dan diwariskan dari generasi ke generasi.</p>
                 <div class="bali-hero-actions">
                     <a href="{{ route('explore') }}" class="btn-terracotta">Mulai Jelajahi &rarr;</a>
                     <a href="{{ route('photo.of.the.day') }}" class="pill-tag">Photo of the Day</a>
@@ -159,7 +159,7 @@
         <div class="recipe-container">
             <div class="home-cta-banner">
                 <h2>Mari lestarikan kuliner Bali bersama Bali Culinary</h2>
-                <p>Punya resep masakan tradisional khas Bali atau cerita dapur keluarga? Bagikan sekarang atau ajukan diri menjadi Contributor agar cita rasa Pulau Dewata tetap hidup.</p>
+                <p>Punya resep masakan khas Bali atau cerita menarik dari dapur keluarga? Yuk, bagikan bersama kami! Kamu juga bisa bergabung sebagai Contributor dan ikut menjaga agar kekayaan rasa serta tradisi kuliner Bali terus dikenal oleh generasi berikutnya.</p>
                 <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
                     <a href="{{ route('recipe.create') }}" class="btn-terracotta sm">+ Bagikan Resep</a>
                     <a href="{{ auth()->check() ? route('contributor.apply') : route('register') }}" class="pill-tag">Ajukan Jadi Contributor</a>

@@ -1416,4 +1416,103 @@ class BaliCulinaryFeaturesTest extends TestCase
         $this->assertGreaterThanOrEqual(1, $visitData['total_food_visits']);
         $this->assertGreaterThanOrEqual(1, $visitData['total_story_visits']);
     }
+
+    public function test_helper_cannot_reject_or_reapprove_already_approved_items_and_profile_shows_review_image(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'name' => 'Admin Utama']);
+        $helper = User::factory()->create(['role' => 'helper', 'name' => 'Helper Kurator']);
+        $user = User::factory()->create(['role' => 'user', 'name' => 'User Biasa']);
+
+        $category = Category::firstOrCreate(['name' => 'Makanan'], ['slug' => 'makanan']);
+
+        $food = Food::create([
+            'name' => 'Tipat Blayag Uji',
+            'slug' => 'tipat-blayag-uji',
+            'category_id' => $category->id,
+            'origin_area' => 'Buleleng',
+            'short_description' => 'Tipat Blayag khas Buleleng dengan kuah kuning kental.',
+            'thumbnail' => 'Assets/images/foods/tipat.jpg',
+            'approval_status' => 'approved',
+        ]);
+
+        $recipe = Recipe::create([
+            'food_id' => $food->id,
+            'user_id' => $user->id,
+            'title' => 'Resep Tipat Blayag Uji',
+            'prep_time_minutes' => 30,
+            'cook_time_minutes' => 120,
+            'servings' => 4,
+            'difficulty' => 'Menengah',
+            'approval_status' => 'approved',
+        ]);
+
+        $story = CulinaryStory::create([
+            'user_id' => $user->id,
+            'food_id' => $food->id,
+            'title' => 'Cerita Tipat Blayag Uji',
+            'slug' => 'cerita-tipat-blayag-uji',
+            'content' => 'Kisah tradisi kuliner beras dan janur di Bali Utara yang autentik.',
+            'thumbnail' => 'Assets/images/foods/tipat1.jpg',
+            'approval_status' => 'approved',
+        ]);
+
+        // 1. Helper viewing approved recipes list does NOT see Reject (Tolak) or Approve buttons
+        $recipeApprovalsHtml = $this->actingAs($helper)
+            ->get('/admin/recipe-approvals?status=approved')
+            ->assertStatus(200)
+            ->assertSee('Resep Tipat Blayag Uji')
+            ->getContent();
+
+        $this->assertStringNotContainsString('Alasan tolak...', $recipeApprovalsHtml);
+        $this->assertStringNotContainsString('action-btn reject', $recipeApprovalsHtml);
+
+        // 2. Helper attempting to reject or approve an ALREADY APPROVED recipe receives 403 Forbidden
+        $this->actingAs($helper)
+            ->patch("/recipes/{$recipe->id}/reject", ['rejection_reason' => 'Coba tolak resep approved'])
+            ->assertStatus(403);
+
+        $this->actingAs($helper)
+            ->patch("/recipes/{$recipe->id}/approve")
+            ->assertStatus(403);
+
+        // 3. Helper viewing approved stories list does NOT see Reject (Tolak) or Approve buttons
+        $storiesHtml = $this->actingAs($helper)
+            ->get('/admin/stories?status=approved')
+            ->assertStatus(200)
+            ->assertSee('Cerita Tipat Blayag Uji')
+            ->getContent();
+
+        $this->assertStringNotContainsString('Alasan penolakan...', $storiesHtml);
+
+        // 4. Helper attempting to reject or approve an ALREADY APPROVED story receives 403 Forbidden
+        $this->actingAs($helper)
+            ->patch("/admin/stories/{$story->id}/reject", ['rejection_reason' => 'Coba tolak cerita approved'])
+            ->assertStatus(403);
+
+        $this->actingAs($helper)
+            ->patch("/admin/stories/{$story->id}/approve")
+            ->assertStatus(403);
+
+        // 5. Admin CAN reject an already approved recipe if necessary
+        $this->actingAs($admin)
+            ->patch("/recipes/{$recipe->id}/reject", ['rejection_reason' => 'Perlu revisi ulang oleh Admin'])
+            ->assertRedirect();
+
+        $this->assertSame('rejected', $recipe->fresh()->approval_status);
+
+        // 6. Profile review preview shows the actual food thumbnail image for Tipat Blayag
+        Review::create([
+            'user_id' => $user->id,
+            'food_id' => $food->id,
+            'rating' => 4,
+            'comment' => 'Enak dan kuahnya gurih kental.',
+        ]);
+
+        $this->actingAs($user)
+            ->get('/account')
+            ->assertStatus(200)
+            ->assertSee('Tipat Blayag Uji')
+            ->assertSee('Assets/images/foods/tipat.jpg')
+            ->assertSee('<img', false);
+    }
 }
