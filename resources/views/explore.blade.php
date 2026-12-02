@@ -48,8 +48,9 @@
             {{-- 1. Asymmetric Editorial Featured Recipe Showcase --}}
             @if (! empty($highestRatedRecipe))
                 @php
-                    $leadImg = $resolveExploreImage($highestRatedRecipe['image'] ?? null); v
+                    $leadImg = $resolveExploreImage($highestRatedRecipe['image'] ?? null);
                     $leadRating = (float) ($highestRatedRecipe['rating'] ?? 0);
+                    $leadReviewCount = (int) ($highestRatedRecipe['reviews_count'] ?? 0);
                     $sidePicks = $randomFeaturedRecipes ?? [];
                 @endphp
                 <section class="featured-showcase-section" aria-labelledby="featured-showcase-heading">

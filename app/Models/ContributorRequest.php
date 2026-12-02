@@ -13,10 +13,28 @@ class ContributorRequest extends Model
         'specialty',
         'reason',
         'status',
+        'rejection_reason',
+        'reviewed_by',
+        'reviewed_at',
     ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'reviewed_at' => 'datetime',
+        ];
+    }
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 }

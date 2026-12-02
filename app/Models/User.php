@@ -55,14 +55,14 @@ class User extends Authenticatable
         return $this->role === 'helper';
     }
 
-    public function canSubmitRecipes(): bool
-    {
-        return $this->isAdmin() || $this->isHelper() || (bool) $this->can_submit_recipes;
-    }
-
     public function isContributor(): bool
     {
-        return $this->canSubmitRecipes();
+        return $this->role === 'contributor';
+    }
+
+    public function canSubmitRecipes(): bool
+    {
+        return $this->isAdmin() || $this->isHelper() || $this->isContributor();
     }
 
     public function isUser(): bool
@@ -112,7 +112,7 @@ class User extends Authenticatable
 
     public function canSubmitCulinaryStory(): bool
     {
-        return $this->isAdmin() || ($this->isContributor() && (int) $this->contributor_level >= 3);
+        return $this->isAdmin() || (($this->isContributor() || $this->isHelper()) && (int) $this->contributor_level >= 3);
     }
 
     public function getDisplayUsernameAttribute(): string

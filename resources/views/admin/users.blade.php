@@ -56,10 +56,11 @@
                         <h2>Daftar Pengguna Terdaftar</h2>
                         <form action="{{ route('admin.users.index') }}" method="GET" style="display: flex; gap: 8px; flex-wrap: wrap;">
                             <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama / username..." class="form-control" style="width: 210px; height: 36px;">
-                            <select name="role" class="form-control" style="width: 140px; height: 36px;" onchange="this.form.submit()">
+                            <select name="role" class="form-control" style="width: 150px; height: 36px;" onchange="this.form.submit()">
                                 <option value="">Semua Role</option>
                                 <option value="admin" @selected($roleFilter === 'admin')>Admin</option>
                                 <option value="helper" @selected($roleFilter === 'helper')>Helper</option>
+                                <option value="contributor" @selected($roleFilter === 'contributor')>Contributor</option>
                                 <option value="user" @selected($roleFilter === 'user')>User</option>
                             </select>
                             <button type="submit" class="btn-terracotta sm">Cari</button>
@@ -85,9 +86,6 @@
 
                                 <div style="display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0;">
                                     <span class="pill-tag">{{ ucfirst($member->role) }}</span>
-                                    @if ($member->can_submit_recipes)
-                                        <span class="pill-tag">Izin Kirim Resep</span>
-                                    @endif
                                     @if ($member->canSubmitRecipes())
                                         <span class="pill-tag">Level {{ $member->contributor_level ?? 1 }}</span>
                                     @endif
@@ -108,16 +106,12 @@
                                         <div style="display: flex; gap: 6px; align-items: center;">
                                             <select name="role" class="form-control" style="height: 34px; font-size: 12px;">
                                                 <option value="user" @selected($member->role === 'user')>User</option>
+                                                <option value="contributor" @selected($member->role === 'contributor')>Contributor</option>
                                                 <option value="helper" @selected($member->role === 'helper')>Helper</option>
                                                 <option value="admin" @selected($member->role === 'admin')>Admin</option>
                                             </select>
                                             <button type="submit" class="action-btn approve" style="height: 34px;">Simpan</button>
                                         </div>
-                                        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text);">
-                                            <input type="hidden" name="can_submit_recipes" value="0">
-                                            <input type="checkbox" name="can_submit_recipes" value="1" @checked($member->can_submit_recipes)>
-                                            <span>Izin Kirim Resep (Contributor)</span>
-                                        </label>
                                     </form>
                                 </details>
                             </article>

@@ -86,8 +86,12 @@ class RecipeController extends Controller
         return view('recipes.index', compact('recipes'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
+        if (! $request->user()?->canSubmitRecipes()) {
+            abort(403, 'Hanya Contributor, Helper, atau Admin yang dapat membuat resep.');
+        }
+
         $foods = Food::orderBy('name')->get();
         $ingredients = Ingredient::orderBy('name')->get();
 
@@ -96,6 +100,10 @@ class RecipeController extends Controller
 
     public function store(Request $request)
     {
+        if (! $request->user()?->canSubmitRecipes()) {
+            abort(403, 'Hanya Contributor, Helper, atau Admin yang dapat mengirim resep.');
+        }
+
         $validated = $request->validate([
             'food_id' => ['required', 'exists:foods,id'],
             'title' => ['required', 'string', 'max:255'],

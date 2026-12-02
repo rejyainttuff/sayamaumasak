@@ -9,6 +9,11 @@
                 <h1>Kiriman <span class="accent">Saya</span></h1>
                 <p>Kelola draft, pantau status pengajuan resep, perbaiki resep yang ditolak, dan lihat progres level kamu.</p>
                 <div class="bali-hero-actions">
+                    @if (auth()->user()?->isContributor())
+                        <a href="{{ route('contributor.dashboard') }}" class="btn-terracotta sm">Dasbor Saya</a>
+                    @elseif (auth()->user()?->isHelper())
+                        <a href="{{ route('helper.dashboard') }}" class="btn-terracotta sm">Dasbor Saya</a>
+                    @endif
                     <a href="{{ route('account') }}" class="pill-tag">&larr; Kembali ke Profil Saya</a>
                 </div>
             </div>
@@ -42,10 +47,13 @@
                 @if ($contributorRequest)
                     <div class="admin-card white" style="margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
                         <div>
-                            <strong style="font-size: 14px;">Status Pengajuan Izin Kirim Resep:</strong>
+                            <strong style="font-size: 14px;">Status Pengajuan Contributor:</strong>
                             <span class="status-pill {{ $contributorRequest->status }}">{{ $submissionStatusLabels[$contributorRequest->status] ?? ucfirst((string) $contributorRequest->status) }}</span>
                             @if ($contributorRequest->specialty)
                                 <div style="font-size: 12.5px; color: var(--muted); margin-top: 4px;">Bidang: {{ $contributorRequest->specialty }}</div>
+                            @endif
+                            @if ($contributorRequest->status === 'rejected' && ! empty($contributorRequest->rejection_reason))
+                                <div style="font-size: 12.5px; color: #b91c1c; margin-top: 4px;"><strong>Alasan Penolakan:</strong> {{ $contributorRequest->rejection_reason }}</div>
                             @endif
                         </div>
                         @if ($contributorRequest->status === 'rejected')

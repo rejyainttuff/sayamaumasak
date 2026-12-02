@@ -71,22 +71,42 @@
                                 </div>
 
                                 <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                                    @if ($req->status !== 'approved')
+                                    @php
+                                        $canApproveReq = auth()->user()?->isAdmin() ? ($req->status !== 'approved') : ($req->status === 'pending');
+                                        $canRejectReq = auth()->user()?->isAdmin() ? ($req->status !== 'rejected') : ($req->status === 'pending');
+                                    @endphp
+                                    @if ($canApproveReq)
                                         <form action="{{ route('admin.contributor.status', $req) }}" method="POST">
                                             @csrf
                                             <input type="hidden" name="status" value="approved">
                                             <button type="submit" class="action-btn approve">Setujui</button>
                                         </form>
                                     @endif
-                                    @if ($req->status !== 'rejected')
-                                        <form action="{{ route('admin.contributor.status', $req) }}" method="POST">
+                                    @if ($canRejectReq)
+                                        <form action="{{ route('admin.contributor.status', $req) }}" method="POST" style="display: inline-flex; gap: 4px; align-items: center;">
                                             @csrf
                                             <input type="hidden" name="status" value="rejected">
+                                            <input type="text" name="rejection_reason" placeholder="Alasan penolakan..." aria-label="Alasan penolakan pengajuan" class="form-control" style="height: 36px; width: 170px; font-size: 12px;">
                                             <button type="submit" class="action-btn reject">Tolak</button>
                                         </form>
                                     @endif
                                 </div>
                             </div>
+
+                            @if ($req->status === 'rejected' && ! empty($req->rejection_reason))
+                                <div class="alert-banner error" style="margin: 10px 0 0; font-size: 12.5px;">
+                                    <strong>Alasan Penolakan:</strong> {{ $req->rejection_reason }}
+                                </div>
+                            @endif
+
+                            @if ($req->reviewer)
+                                <p style="margin: 8px 0 0; font-size: 11.5px; color: var(--muted);">
+                                    Ditinjau oleh <strong>{{ $req->reviewer->name }}</strong> ({{ ucfirst($req->reviewer->role) }})
+                                    @if ($req->reviewed_at)
+                                        &middot; {{ $req->reviewed_at->format('d M Y, H:i') }}
+                                    @endif
+                                </p>
+                            @endif
 
                             <details class="admin-approval-details" open>
                                 <summary>Alasan Pengajuan ({{ mb_strlen((string) $req->reason) }} karakter)</summary>

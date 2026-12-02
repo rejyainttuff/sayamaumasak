@@ -89,7 +89,14 @@
                         <a href="{{ route('activity.index', ['tab' => 'favorites']) }}">Favorit Saya</a>
                         <a href="{{ route('activity.index', ['tab' => 'reviews']) }}">Ulasan Saya</a>
                         <a href="{{ route('activity.index', ['tab' => 'recent']) }}">Terakhir Dilihat</a>
-                        @if (auth()->user()->isContributor() || auth()->user()->isAdmin() || $contributorRequest !== null)
+                        @if (auth()->user()->isContributor())
+                            <a href="{{ route('contributor.dashboard') }}">Dasbor Saya</a>
+                            <a href="{{ route('submissions.index') }}">Kiriman Saya</a>
+                            <a href="{{ route('recipe.create') }}">Kirim Resep</a>
+                            @if (auth()->user()->canSubmitCulinaryStory())
+                                <a href="{{ route('stories.create') }}">Kirim Cerita</a>
+                            @endif
+                        @elseif (auth()->user()->canSubmitRecipes() || $contributorRequest !== null)
                             <a href="{{ route('submissions.index') }}">Kiriman Saya</a>
                         @else
                             <a href="{{ route('contributor.apply') }}">Jadi Contributor</a>
@@ -131,10 +138,13 @@
                             @endif
                             <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
                                 <a href="{{ route('account.edit') }}" class="pill-tag">Edit Profil</a>
+                                @if (auth()->user()->isContributor())
+                                    <a href="{{ route('contributor.dashboard') }}" class="btn-terracotta sm">Dasbor Saya</a>
+                                @endif
                                 @if (auth()->user()->isHelper())
                                     <a href="{{ route('helper.dashboard') }}" class="btn-terracotta sm">Dasbor Saya</a>
                                 @endif
-                                @if (! auth()->user()->isContributor() && ! auth()->user()->isAdmin() && $contributorRequest === null)
+                                @if (auth()->user()->isUser() && ($contributorRequest === null || $contributorRequest->status === 'rejected'))
                                     <a href="{{ route('contributor.apply') }}" class="pill-tag">Ajukan Jadi Contributor</a>
                                 @endif
                             </div>

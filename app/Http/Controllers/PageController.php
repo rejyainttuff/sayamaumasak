@@ -495,8 +495,12 @@ class PageController extends Controller
         ));
     }
 
-    public function createRecipe(): View
+    public function createRecipe(Request $request): View
     {
+        if (! $request->user()?->canSubmitRecipes()) {
+            abort(403, 'Hanya Contributor, Helper, atau Admin yang dapat mengirim resep.');
+        }
+
         $categories = $this->getCategoriesList();
         $difficulties = ['Mudah', 'Sedang', 'Sulit'];
         $regions = ['Badung', 'Bangli', 'Buleleng', 'Denpasar', 'Gianyar', 'Jembrana', 'Karangasem', 'Klungkung', 'Tabanan'];
@@ -804,7 +808,7 @@ class PageController extends Controller
     {
         $user = $request->user();
         $userId = $user->id;
-        $isContributor = $user->isContributor() || $user->isAdmin();
+        $isContributor = $user->canSubmitRecipes();
 
         $contributorRequest = Schema::hasTable('contributor_requests')
             ? $user->contributorRequests()->latest()->first()
@@ -874,8 +878,8 @@ class PageController extends Controller
     {
         $user = $request->user();
 
-        if ($user->isContributor() || $user->isAdmin()) {
-            return redirect()->route('submissions.index')
+        if ($user->canSubmitRecipes()) {
+            return redirect()->route($user->isContributor() ? 'contributor.dashboard' : 'submissions.index')
                 ->with('success', 'Akunmu sudah memiliki akses Contributor.');
         }
 
@@ -889,7 +893,7 @@ class PageController extends Controller
         if (Schema::hasTable('contributor_requests')) {
             $hasPending = $user->contributorRequests()->where('status', 'pending')->exists();
             if ($hasPending) {
-                return back()->with('success', 'Pengajuan Contributor kamu sedang menunggu persetujuan admin.');
+                return back()->with('success', 'Pengajuan Contributor kamu sedang menunggu peninjauan Helper atau Admin.');
             }
 
             ContributorRequest::create([
@@ -897,24 +901,63 @@ class PageController extends Controller
                 'specialty' => $validated['specialty'] ?? null,
                 'reason' => $validated['reason'],
                 'status' => 'pending',
+                'rejection_reason' => null,
             ]);
         }
 
         return redirect()->route('submissions.index')
-            ->with('success', 'Pengajuan menjadi Contributor berhasil dikirim dan menunggu persetujuan admin.');
+            ->with('success', 'Pengajuan menjadi Contributor berhasil dikirim dan sedang menunggu peninjauan Helper atau Admin.');
     }
 
     public function updateContributorRequestStatus(Request $request, ContributorRequest $contributorRequest): RedirectResponse
     {
+        $reviewer = $request->user();
+        if (! $reviewer || (! $reviewer->isAdmin() && ! $reviewer->isHelper())) {
+            abort(403, 'Anda tidak memiliki hak akses untuk meninjau pengajuan Contributor.');
+        }
+
+        if ($reviewer->isHelper() && $contributorRequest->status !== 'pending') {
+            abort(403, 'Helper hanya dapat meninjau pengajuan Contributor yang berstatus Menunggu (Pending).');
+        }
+
         $validated = $request->validate([
             'status' => ['required', 'in:approved,rejected,pending'],
+            'rejection_reason' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $contributorRequest->update(['status' => $validated['status']]);
+        if ($reviewer->isHelper() && $validated['status'] === 'pending') {
+            abort(403, 'Helper hanya dapat menyetujui atau menolak pengajuan Contributor.');
+        }
+
+        $rejectionReason = $validated['status'] === 'rejected'
+            ? (trim((string) ($validated['rejection_reason'] ?? '')) ?: 'Pengajuan belum memenuhi kriteria Contributor saat ini.')
+            : null;
+
+        $updatePayload = [
+            'status' => $validated['status'],
+        ];
+
+        if (Schema::hasColumn('contributor_requests', 'rejection_reason')) {
+            $updatePayload['rejection_reason'] = $rejectionReason;
+        }
+        if (Schema::hasColumn('contributor_requests', 'reviewed_by')) {
+            $updatePayload['reviewed_by'] = $reviewer->id;
+        }
+        if (Schema::hasColumn('contributor_requests', 'reviewed_at')) {
+            $updatePayload['reviewed_at'] = now();
+        }
+
+        $contributorRequest->update($updatePayload);
 
         if ($validated['status'] === 'approved' && $contributorRequest->user) {
-            // Keep 3-role system (user, helper, admin): grant recipe submission permission without creating a 4th role
-            $contributorRequest->user->update(['can_submit_recipes' => true]);
+            // Promote ordinary User strictly to 'contributor' role (NEVER 'helper' or 'admin')
+            if ($contributorRequest->user->isUser()) {
+                $userUpdate = ['role' => 'contributor'];
+                if (Schema::hasColumn('users', 'can_submit_recipes')) {
+                    $userUpdate['can_submit_recipes'] = true;
+                }
+                $contributorRequest->user->update($userUpdate);
+            }
         }
 
         $label = $validated['status'] === 'approved' ? 'disetujui' : ($validated['status'] === 'rejected' ? 'ditolak' : 'pending');
@@ -1166,6 +1209,163 @@ class PageController extends Controller
         ));
     }
 
+    public function contributorDashboard(Request $request): View
+    {
+        $contributor = $request->user();
+        if (! $contributor || ! $contributor->isContributor()) {
+            abort(403, 'Halaman ini hanya dapat diakses oleh Contributor.');
+        }
+
+        $range = $request->query('range') === '30d' ? '30d' : '7d';
+
+        $ownRecipes = Schema::hasTable('recipes')
+            ? Recipe::with('food')
+                ->where('user_id', $contributor->id)
+                ->latest()
+                ->get()
+            : collect();
+
+        $ownStories = Schema::hasTable('culinary_stories')
+            ? CulinaryStory::with('food')
+                ->where('user_id', $contributor->id)
+                ->latest()
+                ->get()
+            : collect();
+
+        $totalRecipesSubmitted = $ownRecipes->count();
+        $totalStoriesSubmitted = $ownStories->count();
+        $approvedRecipesCount = $ownRecipes->where('approval_status', 'approved')->count();
+        $approvedStoriesCount = $ownStories->where('approval_status', 'approved')->count();
+        $pendingRecipesCount = $ownRecipes->where('approval_status', 'pending')->count();
+        $pendingStoriesCount = $ownStories->where('approval_status', 'pending')->count();
+
+        $statCards = [
+            'total_recipes' => [
+                'label' => 'Total Resep Dikirim',
+                'total' => $totalRecipesSubmitted,
+                'tone' => 'neutral',
+                'caption' => $pendingRecipesCount > 0
+                    ? $pendingRecipesCount.' resep sedang menunggu peninjauan'
+                    : 'Seluruh pengajuan resep milik Anda',
+            ],
+            'total_stories' => [
+                'label' => 'Total Cerita Dikirim',
+                'total' => $totalStoriesSubmitted,
+                'tone' => 'neutral',
+                'caption' => $pendingStoriesCount > 0
+                    ? $pendingStoriesCount.' cerita sedang menunggu peninjauan'
+                    : 'Seluruh pengajuan cerita kuliner Anda',
+            ],
+            'approved_recipes' => [
+                'label' => 'Resep Disetujui',
+                'total' => $approvedRecipesCount,
+                'tone' => 'positive',
+                'caption' => 'Resep Anda yang telah tayang di katalog publik',
+            ],
+            'approved_stories' => [
+                'label' => 'Cerita Disetujui',
+                'total' => $approvedStoriesCount,
+                'tone' => 'positive',
+                'caption' => 'Cerita kuliner Anda yang telah terpublikasi',
+            ],
+        ];
+
+        $visitChart = $this->buildOwnedContentVisitChart($contributor, $range);
+        $levelProgress = app(ContributorLevelService::class)->getProgressSummary($contributor);
+
+        $statusLabels = [
+            'pending' => 'Menunggu',
+            'approved' => 'Disetujui',
+            'rejected' => 'Ditolak',
+            'draft' => 'Draft',
+        ];
+
+        $mySubmissions = collect();
+
+        foreach ($ownRecipes as $recipe) {
+            $status = (string) ($recipe->approval_status ?? 'pending');
+            $mySubmissions->push([
+                'id' => $recipe->id,
+                'title' => (string) $recipe->title,
+                'type' => 'Resep',
+                'type_key' => 'recipe',
+                'status' => $status,
+                'status_label' => $statusLabels[$status] ?? ucfirst($status),
+                'rejection_reason' => $status === 'rejected' ? (string) ($recipe->rejection_reason ?? '') : '',
+                'submitted_at' => $recipe->created_at ? $recipe->created_at->format('d M Y, H:i') : '-',
+                'timestamp' => $recipe->created_at ? $recipe->created_at->timestamp : 0,
+                'view_url' => route('recipes.show', $recipe),
+                'edit_url' => route('recipes.edit', $recipe),
+            ]);
+        }
+
+        foreach ($ownStories as $story) {
+            $status = (string) ($story->approval_status ?? 'pending');
+            $mySubmissions->push([
+                'id' => $story->id,
+                'title' => (string) $story->title,
+                'type' => 'Cerita Kuliner',
+                'type_key' => 'story',
+                'status' => $status,
+                'status_label' => $statusLabels[$status] ?? ucfirst($status),
+                'rejection_reason' => $status === 'rejected' ? (string) ($story->rejection_reason ?? '') : '',
+                'submitted_at' => $story->created_at ? $story->created_at->format('d M Y, H:i') : '-',
+                'timestamp' => $story->created_at ? $story->created_at->timestamp : 0,
+                'view_url' => route('stories.show', $story->slug),
+                'edit_url' => null,
+            ]);
+        }
+
+        $mySubmissions = $mySubmissions
+            ->sortByDesc('timestamp')
+            ->values()
+            ->all();
+
+        $quickLinks = [
+            [
+                'title' => 'Kiriman Saya',
+                'description' => 'Lihat semua status resep, cerita, progres level, dan revisi kiriman Anda.',
+                'badge' => ($totalRecipesSubmitted + $totalStoriesSubmitted).' kiriman',
+                'url' => route('submissions.index'),
+            ],
+            [
+                'title' => 'Kirim Resep',
+                'description' => 'Bagikan resep kuliner Bali baru lengkap dengan bahan dan langkah memasak.',
+                'badge' => 'Resep Baru',
+                'url' => route('recipe.create'),
+            ],
+            [
+                'title' => 'Kirim Cerita',
+                'description' => $contributor->canSubmitCulinaryStory()
+                    ? 'Tulis kisah budaya, tradisi, dan galeri foto kuliner Bali.'
+                    : 'Terbuka mulai Contributor Level 3 (saat ini Level '.($contributor->contributor_level ?? 1).').',
+                'badge' => $contributor->canSubmitCulinaryStory() ? 'Level 3+ Aktif' : 'Level 3+',
+                'url' => $contributor->canSubmitCulinaryStory() ? route('stories.create') : route('submissions.index'),
+            ],
+            [
+                'title' => 'Aktivitas Saya',
+                'description' => 'Akses daftar favorit, ulasan yang pernah ditulis, dan riwayat dilihat.',
+                'badge' => 'Aktivitas',
+                'url' => route('activity.index'),
+            ],
+            [
+                'title' => 'Edit Profil',
+                'description' => 'Perbarui nama, bio, dan foto profil akun Contributor Anda.',
+                'badge' => 'Profil',
+                'url' => route('account.edit'),
+            ],
+        ];
+
+        return view('contributor.dashboard', compact(
+            'contributor',
+            'statCards',
+            'visitChart',
+            'levelProgress',
+            'mySubmissions',
+            'quickLinks'
+        ));
+    }
+
     public function helperDashboard(Request $request): View
     {
         $helper = $request->user();
@@ -1176,6 +1376,9 @@ class PageController extends Controller
             : 0;
         $pendingStoriesCount = Schema::hasTable('culinary_stories')
             ? CulinaryStory::where('approval_status', 'pending')->count()
+            : 0;
+        $pendingContributorRequestsCount = Schema::hasTable('contributor_requests')
+            ? ContributorRequest::where('status', 'pending')->count()
             : 0;
         $approvedRecipesCount = Schema::hasTable('recipes')
             ? Recipe::where('approval_status', 'approved')->count()
@@ -1194,9 +1397,9 @@ class PageController extends Controller
         $statCards = [
             'pending' => [
                 'label' => 'Pengajuan Menunggu',
-                'total' => $pendingRecipesCount + $pendingStoriesCount,
+                'total' => $pendingRecipesCount + $pendingStoriesCount + $pendingContributorRequestsCount,
                 'tone' => 'neutral',
-                'caption' => $pendingRecipesCount.' resep, '.$pendingStoriesCount.' cerita menunggu tinjauan',
+                'caption' => $pendingRecipesCount.' resep, '.$pendingStoriesCount.' cerita, '.$pendingContributorRequestsCount.' contributor',
             ],
             'approved_recipes' => [
                 'label' => 'Resep Disetujui',
@@ -1218,7 +1421,7 @@ class PageController extends Controller
             ],
         ];
 
-        $visitChart = $this->buildHelperVisitChart($helper, $range);
+        $visitChart = $this->buildOwnedContentVisitChart($helper, $range);
         $recentActivities = $this->buildHelperRecentActivities($helper);
 
         $quickLinks = [
@@ -1233,6 +1436,12 @@ class PageController extends Controller
                 'description' => 'Periksa cerita kuliner Bali, galeri foto pendukung, dan status publikasi.',
                 'badge' => $pendingStoriesCount.' menunggu',
                 'url' => route('admin.stories.index'),
+            ],
+            [
+                'title' => 'Pengajuan Contributor',
+                'description' => 'Tinjau, setujui, atau tolak permohonan pengguna yang ingin menjadi Contributor.',
+                'badge' => $pendingContributorRequestsCount.' menunggu',
+                'url' => route('admin.contributors.index'),
             ],
             [
                 'title' => 'Kiriman Saya',
@@ -1252,11 +1461,11 @@ class PageController extends Controller
     }
 
     /**
-     * Build visit statistics strictly for published content submitted by the given Helper.
+     * Build visit statistics strictly for published content owned by the given user (Contributor or Helper).
      *
      * @return array{range: string, labels: array<int, string>, food_visits: array<int, int>, story_visits: array<int, int>, total_visits: int, total_food_visits: int, total_story_visits: int, published_foods_count: int, published_stories_count: int}
      */
-    private function buildHelperVisitChart(User $helper, string $range): array
+    private function buildOwnedContentVisitChart(User $owner, string $range): array
     {
         $days = $range === '30d' ? 30 : 7;
         $labels = [];
@@ -1264,10 +1473,9 @@ class PageController extends Controller
         $storyVisitsSeries = [];
 
         $foodAndRecipePaths = [];
-        $publishedFoodsCount = 0;
 
         if (Schema::hasTable('foods')) {
-            $ownFoodsQuery = Food::where('user_id', $helper->id);
+            $ownFoodsQuery = Food::where('user_id', $owner->id);
             if (Schema::hasColumn('foods', 'approval_status')) {
                 $ownFoodsQuery->where('approval_status', 'approved');
             }
@@ -1280,7 +1488,7 @@ class PageController extends Controller
 
         if (Schema::hasTable('recipes')) {
             $approvedOwnRecipes = Recipe::with('food')
-                ->where('user_id', $helper->id)
+                ->where('user_id', $owner->id)
                 ->where('approval_status', 'approved')
                 ->get();
 
@@ -1289,7 +1497,8 @@ class PageController extends Controller
                 if ($recipe->food && ! empty($recipe->food->slug)) {
                     $foodIsApproved = ! Schema::hasColumn('foods', 'approval_status')
                         || $recipe->food->approval_status === 'approved';
-                    if ($foodIsApproved) {
+                    $foodOwnedBySameUser = (int) $recipe->food->user_id === (int) $owner->id;
+                    if ($foodIsApproved && $foodOwnedBySameUser) {
                         $foodAndRecipePaths['/food-detail/'.$recipe->food->slug] = true;
                     }
                 }
@@ -1300,7 +1509,7 @@ class PageController extends Controller
 
         $storyPaths = [];
         if (Schema::hasTable('culinary_stories')) {
-            $ownStoriesQuery = CulinaryStory::where('user_id', $helper->id);
+            $ownStoriesQuery = CulinaryStory::where('user_id', $owner->id);
             if (Schema::hasColumn('culinary_stories', 'approval_status')) {
                 $ownStoriesQuery->where('approval_status', 'approved');
             }
@@ -1561,8 +1770,8 @@ class PageController extends Controller
         $stats = [
             'foods' => Schema::hasTable('foods') ? Food::count() : 0,
             'recipes' => Schema::hasTable('recipes') ? Recipe::count() : 0,
-            'contributors' => Schema::hasTable('users') && Schema::hasColumn('users', 'can_submit_recipes')
-                ? User::where('can_submit_recipes', true)->orWhere('role', 'helper')->count()
+            'contributors' => Schema::hasTable('users')
+                ? User::where('role', 'contributor')->count()
                 : 0,
             'users' => Schema::hasTable('users') ? User::count() : 0,
             'reviews' => Schema::hasTable('reviews') ? Review::count() : 0,
@@ -1587,11 +1796,11 @@ class PageController extends Controller
             'contributors' => $this->buildMetricCard(
                 'Total Kontributor',
                 $stats['contributors'],
-                Schema::hasTable('users') && Schema::hasColumn('users', 'can_submit_recipes')
-                    ? User::where(fn ($q) => $q->where('can_submit_recipes', true)->orWhere('role', 'helper'))->where('created_at', '>=', now()->subDays(30))->count()
+                Schema::hasTable('users')
+                    ? User::where('role', 'contributor')->where('created_at', '>=', now()->subDays(30))->count()
                     : 0,
-                Schema::hasTable('users') && Schema::hasColumn('users', 'can_submit_recipes')
-                    ? User::where(fn ($q) => $q->where('can_submit_recipes', true)->orWhere('role', 'helper'))->whereBetween('created_at', [now()->subDays(60), now()->subDays(30)])->count()
+                Schema::hasTable('users')
+                    ? User::where('role', 'contributor')->whereBetween('created_at', [now()->subDays(60), now()->subDays(30)])->count()
                     : 0,
                 true
             ),
@@ -1654,7 +1863,7 @@ class PageController extends Controller
     {
         $statusFilter = trim((string) $request->query('status', 'all'));
 
-        $query = ContributorRequest::with('user')->latest();
+        $query = ContributorRequest::with(['user', 'reviewer'])->latest();
         if (in_array($statusFilter, ['pending', 'approved', 'rejected'], true)) {
             $query->where('status', $statusFilter);
         }
@@ -1692,9 +1901,7 @@ class PageController extends Controller
             'total_users' => User::count(),
             'admins' => User::where('role', 'admin')->count(),
             'helpers' => User::where('role', 'helper')->count(),
-            'contributors' => Schema::hasColumn('users', 'can_submit_recipes')
-                ? User::where('can_submit_recipes', true)->count()
-                : 0,
+            'contributors' => User::where('role', 'contributor')->count(),
             'regular_users' => User::where('role', 'user')->count(),
             'total_visits' => Schema::hasTable('site_visits') ? SiteVisit::count() : 0,
             'total_recipes' => Schema::hasTable('recipes') ? Recipe::count() : 0,
@@ -1707,8 +1914,7 @@ class PageController extends Controller
     public function updateUserRole(Request $request, User $user): RedirectResponse
     {
         $validated = $request->validate([
-            'role' => ['required', 'in:admin,helper,user'],
-            'can_submit_recipes' => ['nullable', 'boolean'],
+            'role' => ['required', 'in:admin,helper,contributor,user'],
         ]);
 
         if ($user->id === $request->user()->id && $validated['role'] !== 'admin') {
@@ -1716,8 +1922,8 @@ class PageController extends Controller
         }
 
         $updateData = ['role' => $validated['role']];
-        if ($request->has('can_submit_recipes')) {
-            $updateData['can_submit_recipes'] = $request->boolean('can_submit_recipes');
+        if (Schema::hasColumn('users', 'can_submit_recipes')) {
+            $updateData['can_submit_recipes'] = in_array($validated['role'], ['admin', 'helper', 'contributor'], true);
         }
 
         $user->update($updateData);

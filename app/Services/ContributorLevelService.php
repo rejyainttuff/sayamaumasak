@@ -250,7 +250,7 @@ class ContributorLevelService
             'progress_percent' => $reading['progress_percent'],
             'approved_recipes_count' => (int) $user->approved_recipes_count,
             'recipe_bonus_levels' => (int) $recipeBonusLevels,
-            'can_submit_stories' => $user->isAdmin() || ($user->isContributor() && $currentLevel >= 3),
+            'can_submit_stories' => $user->canSubmitCulinaryStory(),
             'logs' => $logs,
         ];
     }

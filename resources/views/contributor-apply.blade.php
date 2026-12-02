@@ -27,15 +27,24 @@
                 </div>
             @endif
 
-            @if ($user->isContributor() || $user->isAdmin())
+            @if ($user->canSubmitRecipes())
                 <div class="alert-banner success">
-                    Akunmu sudah terdaftar sebagai <strong>{{ ucfirst($user->role) }}</strong> (Level {{ $user->contributor_level ?? 1 }}). Kamu dapat langsung mengelola kiriman di <a href="{{ route('submissions.index') }}">Kiriman Saya</a>.
+                    Akunmu sudah terdaftar sebagai <strong>{{ ucfirst($user->role) }}</strong> (Level {{ $user->contributor_level ?? 1 }}). Kamu dapat langsung mengelola kiriman di <a href="{{ $user->isContributor() ? route('contributor.dashboard') : route('submissions.index') }}">{{ $user->isContributor() ? 'Dasbor Saya' : 'Kiriman Saya' }}</a>.
                 </div>
             @elseif ($latestRequest && $latestRequest->status === 'pending')
                 <div class="alert-banner success">
-                    Pengajuan Contributor kamu saat ini berstatus <strong>Pending</strong> dan sedang ditinjau oleh Admin.
+                    Pengajuan Contributor kamu saat ini berstatus <strong>Menunggu</strong> dan sedang ditinjau oleh Helper atau Admin.
                 </div>
             @else
+                @if ($latestRequest && $latestRequest->status === 'rejected')
+                    <div class="alert-banner error" style="margin-bottom: 18px;">
+                        <strong>Pengajuan sebelumnya ditolak.</strong>
+                        @if (! empty($latestRequest->rejection_reason))
+                            <br>Alasan: {{ $latestRequest->rejection_reason }}
+                        @endif
+                        <br>Kamu dapat mengajukan kembali dengan melengkapi informasi di bawah ini.
+                    </div>
+                @endif
                 <div class="share-form-card">
                     <h2 style="margin-top: 0;">Formulir Pengajuan Contributor</h2>
                     <p style="font-size: 13px; color: var(--muted); margin: 0 0 18px;">

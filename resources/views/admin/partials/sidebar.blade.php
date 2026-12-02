@@ -36,11 +36,11 @@
             <a href="{{ route('helper.dashboard') }}" class="{{ request()->routeIs('helper.dashboard') ? 'active' : '' }}">Dasbor Saya</a>
         @endif
         <a href="{{ route('admin.recipes.approvals') }}" class="{{ request()->routeIs('admin.recipes.approvals') ? 'active' : '' }}">Persetujuan Resep</a>
+        <a href="{{ route('admin.stories.index') }}" class="{{ request()->routeIs('admin.stories.*') ? 'active' : '' }}">Manajemen Cerita</a>
+        <a href="{{ route('admin.contributors.index') }}" class="{{ request()->routeIs('admin.contributors.index') ? 'active' : '' }}">Pengajuan Contributor</a>
         @if (auth()->user()?->isAdmin())
-            <a href="{{ route('admin.contributors.index') }}" class="{{ request()->routeIs('admin.contributors.index') ? 'active' : '' }}">Pengajuan Contributor</a>
             <a href="{{ route('foods.index') }}" class="{{ request()->routeIs('foods.*') ? 'active' : '' }}">Food Management</a>
         @endif
-        <a href="{{ route('admin.stories.index') }}" class="{{ request()->routeIs('admin.stories.*') ? 'active' : '' }}">Manajemen Cerita</a>
         @if (auth()->user()?->isHelper())
             <a href="{{ route('submissions.index') }}" class="{{ request()->routeIs('submissions.*') ? 'active' : '' }}">Kiriman Saya</a>
         @endif

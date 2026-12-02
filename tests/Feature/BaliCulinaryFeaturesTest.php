@@ -90,10 +90,15 @@ class BaliCulinaryFeaturesTest extends TestCase
         $helper = User::factory()->create(['role' => 'helper']);
         $user = User::factory()->create(['role' => 'user', 'can_submit_recipes' => false]);
 
-        // Role 'contributor' is NOT allowed in role management
+        // Invalid role 'superadmin' is NOT allowed, while 'contributor' IS a valid role
+        $this->actingAs($admin)
+            ->patch("/admin/users/{$user->id}/role", ['role' => 'superadmin'])
+            ->assertSessionHasErrors('role');
+
         $this->actingAs($admin)
             ->patch("/admin/users/{$user->id}/role", ['role' => 'contributor'])
-            ->assertSessionHasErrors('role');
+            ->assertRedirect();
+        $this->assertSame('contributor', $user->fresh()->role);
 
         // Helper can access recipe approvals, but NOT admin user management or food management
         $this->actingAs($helper)->get('/admin/recipe-approvals')->assertStatus(200);
@@ -229,15 +234,16 @@ class BaliCulinaryFeaturesTest extends TestCase
             ->assertRedirect();
 
         $user->refresh();
-        // IMPORTANT: Role stays 'user', only can_submit_recipes becomes true!
-        $this->assertSame('user', $user->role);
-        $this->assertTrue($user->can_submit_recipes);
+        // IMPORTANT: Approved applicant becomes genuine 'contributor' role (NEVER 'helper')!
+        $this->assertSame('contributor', $user->role);
+        $this->assertNotSame('helper', $user->role);
+        $this->assertTrue($user->canSubmitRecipes());
     }
 
     public function test_recipe_revision_rejection_reason_ownership_and_no_kirim_makanan_in_my_submissions(): void
     {
-        $owner = User::factory()->create(['role' => 'user', 'can_submit_recipes' => true]);
-        $otherUser = User::factory()->create(['role' => 'user', 'can_submit_recipes' => true]);
+        $owner = User::factory()->create(['role' => 'contributor', 'can_submit_recipes' => true]);
+        $otherUser = User::factory()->create(['role' => 'contributor', 'can_submit_recipes' => true]);
         $admin = User::factory()->create(['role' => 'admin']);
         $category = Category::create(['name' => 'Hidangan Utama', 'slug' => 'hidangan-utama']);
 
@@ -299,7 +305,7 @@ class BaliCulinaryFeaturesTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $creator = User::factory()->create([
-            'role' => 'user',
+            'role' => 'contributor',
             'can_submit_recipes' => true,
             'contributor_level' => 1,
             'reading_seconds' => 0,
@@ -359,7 +365,7 @@ class BaliCulinaryFeaturesTest extends TestCase
 
         $admin = User::factory()->create(['role' => 'admin']);
         $creator = User::factory()->create([
-            'role' => 'user',
+            'role' => 'contributor',
             'can_submit_recipes' => true,
             'contributor_level' => 3,
         ]);
@@ -457,7 +463,7 @@ class BaliCulinaryFeaturesTest extends TestCase
         Storage::fake('public');
 
         $creator = User::factory()->create([
-            'role' => 'user',
+            'role' => 'contributor',
             'can_submit_recipes' => true,
             'contributor_level' => 3,
         ]);
@@ -775,7 +781,7 @@ class BaliCulinaryFeaturesTest extends TestCase
 
         $admin = User::factory()->create(['role' => 'admin']);
         $regularUser = User::factory()->create(['role' => 'user', 'can_submit_recipes' => false]);
-        $contributor = User::factory()->create(['role' => 'user', 'can_submit_recipes' => true]);
+        $contributor = User::factory()->create(['role' => 'contributor', 'can_submit_recipes' => true]);
 
         $catMain = Category::create(['name' => 'Hidangan Utama', 'slug' => 'hidangan-utama']);
         $catSnack = Category::create(['name' => 'Jajanan Tradisional', 'slug' => 'jajanan-tradisional']);
@@ -956,12 +962,18 @@ class BaliCulinaryFeaturesTest extends TestCase
             ->assertSee('data-page-rise', false);
 
         // Excluded secondary/sub-pages MUST NOT include page-rise-section
-        foreach (['/photo-of-the-day', '/food-detail/lawar-klungah', '/favorites', '/my-submissions', '/recipe/create', '/account/edit'] as $excludedUserPath) {
+        foreach (['/photo-of-the-day', '/food-detail/lawar-klungah', '/favorites', '/my-submissions', '/account/edit'] as $excludedUserPath) {
             $this->actingAs($user)
                 ->get($excludedUserPath)
                 ->assertStatus(200)
                 ->assertDontSee('page-rise-section', false);
         }
+
+        // /recipe/create requires Contributor/Helper/Admin and also excludes page-rise-section
+        $this->actingAs($helper)
+            ->get('/recipe/create')
+            ->assertStatus(200)
+            ->assertDontSee('page-rise-section', false);
 
         // Excluded Admin & Helper management pages MUST NOT include page-rise-section
         foreach (['/admin', '/foods', '/admin/users', '/admin/stories', '/admin/recipe-approvals'] as $adminPath) {
@@ -1514,5 +1526,262 @@ class BaliCulinaryFeaturesTest extends TestCase
             ->assertSee('Tipat Blayag Uji')
             ->assertSee('Assets/images/foods/tipat.jpg')
             ->assertSee('<img', false);
+    }
+
+    public function test_final_five_level_role_hierarchy_contributor_dashboard_and_helper_moderation(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'name' => 'Admin Bali']);
+        $helper = User::factory()->create(['role' => 'helper', 'name' => 'Helper Moderator']);
+        $applicantForHelper = User::factory()->create(['role' => 'user', 'name' => 'Calon Contributor A']);
+        $applicantForAdmin = User::factory()->create(['role' => 'user', 'name' => 'Calon Contributor B']);
+        $applicantRejected = User::factory()->create(['role' => 'user', 'name' => 'Calon Ditolak']);
+
+        $validReason = str_repeat('Saya memiliki pengalaman panjang memasak kuliner tradisional Bali dan ingin berbagi resep autentik keluarga. ', 3);
+
+        // Scenario 1: User submits Contributor application & duplicate pending application is prevented
+        $this->actingAs($applicantForHelper)
+            ->post('/contributor/apply', [
+                'specialty' => 'Kuliner Gianyar',
+                'reason' => $validReason,
+            ])
+            ->assertRedirect('/my-submissions');
+
+        $this->actingAs($applicantForHelper)
+            ->post('/contributor/apply', [
+                'specialty' => 'Duplikat',
+                'reason' => $validReason,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(1, ContributorRequest::where('user_id', $applicantForHelper->id)->where('status', 'pending')->count());
+
+        // Scenario 2 & 3 & 12: Helper reviews & approves Contributor application -> role becomes 'contributor', NEVER 'helper'
+        $reqA = ContributorRequest::where('user_id', $applicantForHelper->id)->firstOrFail();
+
+        $this->actingAs($helper)
+            ->get('/admin/contributors')
+            ->assertStatus(200)
+            ->assertSee('Calon Contributor A');
+
+        $this->actingAs($helper)
+            ->post("/admin/contributor-requests/{$reqA->id}/status", ['status' => 'approved'])
+            ->assertRedirect();
+
+        $applicantForHelper->refresh();
+        $this->assertSame('contributor', $applicantForHelper->role);
+        $this->assertNotSame('helper', $applicantForHelper->role);
+        $this->assertSame('approved', $reqA->fresh()->status);
+
+        // Scenario 4: Admin can also approve a Contributor application -> becomes 'contributor'
+        $this->actingAs($applicantForAdmin)
+            ->post('/contributor/apply', [
+                'specialty' => 'Jajanan Pasar Bali',
+                'reason' => $validReason,
+            ])
+            ->assertRedirect('/my-submissions');
+
+        $reqB = ContributorRequest::where('user_id', $applicantForAdmin->id)->firstOrFail();
+        $this->actingAs($admin)
+            ->post("/admin/contributor-requests/{$reqB->id}/status", ['status' => 'approved'])
+            ->assertRedirect();
+
+        $applicantForAdmin->refresh();
+        $this->assertSame('contributor', $applicantForAdmin->role);
+
+        // Scenario 5: Rejected application stores rejection_reason & does NOT grant Contributor role
+        $this->actingAs($applicantRejected)
+            ->post('/contributor/apply', [
+                'specialty' => 'Minuman Bali',
+                'reason' => $validReason,
+            ])
+            ->assertRedirect('/my-submissions');
+
+        $reqRejected = ContributorRequest::where('user_id', $applicantRejected->id)->firstOrFail();
+        $this->actingAs($helper)
+            ->post("/admin/contributor-requests/{$reqRejected->id}/status", [
+                'status' => 'rejected',
+                'rejection_reason' => 'Mohon jelaskan rencana resep lebih rinci.',
+            ])
+            ->assertRedirect();
+
+        $applicantRejected->refresh();
+        $reqRejected->refresh();
+        $this->assertSame('user', $applicantRejected->role);
+        $this->assertSame('rejected', $reqRejected->status);
+        $this->assertSame('Mohon jelaskan rencana resep lebih rinci.', $reqRejected->rejection_reason);
+        $this->actingAs($applicantRejected)->get('/contributor/dashboard')->assertStatus(403);
+        $this->actingAs($applicantRejected)->get('/recipe/create')->assertStatus(403);
+
+        // Scenario 6: Contributor submits recipes & stories according to level restrictions
+        $contributorA = $applicantForHelper;
+        $contributorB = $applicantForAdmin;
+        $contributorA->update(['contributor_level' => 1]);
+        $contributorB->update(['contributor_level' => 3]);
+
+        // Level 1 cannot access story creation
+        $this->actingAs($contributorA)->get('/stories/create')->assertStatus(403);
+        // Level 3 CAN access story creation
+        $this->actingAs($contributorB)->get('/stories/create')->assertStatus(200);
+
+        $category = Category::firstOrCreate(['name' => 'Hidangan Utama'], ['slug' => 'hidangan-utama']);
+
+        $foodA = Food::create([
+            'category_id' => $category->id,
+            'user_id' => $contributorA->id,
+            'name' => 'Sate Lilit Kontributor A',
+            'slug' => 'sate-lilit-kontributor-a',
+            'origin_area' => 'Klungkung',
+            'approval_status' => 'approved',
+        ]);
+        $recipeAApproved = Recipe::create([
+            'food_id' => $foodA->id,
+            'user_id' => $contributorA->id,
+            'title' => 'Resep Sate Lilit Kontributor A',
+            'prep_time_minutes' => 20,
+            'cook_time_minutes' => 30,
+            'servings' => 4,
+            'difficulty' => 'sedang',
+            'approval_status' => 'approved',
+        ]);
+        $recipeAPending = Recipe::create([
+            'food_id' => $foodA->id,
+            'user_id' => $contributorA->id,
+            'title' => 'Resep Pending Kontributor A',
+            'prep_time_minutes' => 15,
+            'cook_time_minutes' => 20,
+            'servings' => 2,
+            'difficulty' => 'mudah',
+            'approval_status' => 'pending',
+        ]);
+        $storyAApproved = CulinaryStory::create([
+            'user_id' => $contributorA->id,
+            'food_id' => $foodA->id,
+            'title' => 'Cerita Sate Lilit Kontributor A',
+            'slug' => 'cerita-sate-lilit-kontributor-a',
+            'content' => str_repeat('Kisah kuliner autentik dari Klungkung oleh Kontributor A. ', 3),
+            'approval_status' => 'approved',
+        ]);
+
+        // Contributor B private & published items (must NEVER appear in Contributor A's dashboard or analytics)
+        $foodB = Food::create([
+            'category_id' => $category->id,
+            'user_id' => $contributorB->id,
+            'name' => 'Lawar Rahasia Kontributor B',
+            'slug' => 'lawar-rahasia-kontributor-b',
+            'origin_area' => 'Badung',
+            'approval_status' => 'approved',
+        ]);
+        $recipeBPrivate = Recipe::create([
+            'food_id' => $foodB->id,
+            'user_id' => $contributorB->id,
+            'title' => 'Resep Rahasia Kontributor B',
+            'prep_time_minutes' => 25,
+            'cook_time_minutes' => 40,
+            'servings' => 4,
+            'difficulty' => 'sedang',
+            'approval_status' => 'pending',
+        ]);
+        $storyBApproved = CulinaryStory::create([
+            'user_id' => $contributorB->id,
+            'food_id' => $foodB->id,
+            'title' => 'Cerita Publik Kontributor B',
+            'slug' => 'cerita-publik-kontributor-b',
+            'content' => str_repeat('Kisah kuliner dari Badung oleh Kontributor B. ', 3),
+            'approval_status' => 'approved',
+        ]);
+
+        // Scenario 8 & 9: Contributor CANNOT approve/reject or access Helper/Admin pages
+        $this->actingAs($contributorA)->patch("/recipes/{$recipeAPending->id}/approve")->assertStatus(403);
+        $this->actingAs($contributorA)->patch("/recipes/{$recipeAPending->id}/reject", ['rejection_reason' => 'Test'])->assertStatus(403);
+        $this->actingAs($contributorA)->patch("/admin/stories/{$storyAApproved->id}/approve")->assertStatus(403);
+        $this->actingAs($contributorA)->patch("/admin/stories/{$storyAApproved->id}/reject", ['rejection_reason' => 'Test'])->assertStatus(403);
+        $this->actingAs($contributorA)->post("/admin/contributor-requests/{$reqB->id}/status", ['status' => 'approved'])->assertStatus(403);
+        $this->actingAs($contributorA)->get('/helper/dashboard')->assertStatus(403);
+        $this->actingAs($contributorA)->get('/admin')->assertStatus(403);
+        $this->actingAs($contributorA)->get('/admin/users')->assertStatus(403);
+        $this->actingAs($contributorA)->get('/admin/recipe-approvals')->assertStatus(403);
+        $this->actingAs($contributorA)->get('/admin/stories')->assertStatus(403);
+        $this->actingAs($contributorA)->get('/admin/contributors')->assertStatus(403);
+        $this->actingAs($contributorA)->get('/foods')->assertStatus(403);
+
+        // Scenario 7: Contributor A cannot edit Contributor B's recipe or view Contributor B's private submissions
+        $this->actingAs($contributorA)->get("/recipes/{$recipeBPrivate->id}/edit")->assertStatus(403);
+
+        // Scenario 10, 11, 13: Helper can approve/reject pending recipes & stories, sees Helper Dashboard, CANNOT access Admin-only or Contributor Dashboard
+        $this->actingAs($helper)->get('/helper/dashboard')->assertStatus(200)->assertSee('Pengajuan Contributor');
+        $this->actingAs($helper)->get('/contributor/dashboard')->assertStatus(403);
+        $this->actingAs($helper)->get('/admin')->assertStatus(403);
+        $this->actingAs($helper)->get('/admin/users')->assertStatus(403);
+        $this->actingAs($helper)->get('/foods')->assertStatus(403);
+
+        $this->actingAs($helper)
+            ->patch("/recipes/{$recipeAPending->id}/reject", ['rejection_reason' => 'Tambahkan detail waktu marinasi.'])
+            ->assertRedirect();
+        $this->assertSame('rejected', $recipeAPending->fresh()->approval_status);
+
+        $pendingStoryForHelper = CulinaryStory::create([
+            'user_id' => $contributorB->id,
+            'title' => 'Cerita Menunggu Moderasi Helper',
+            'slug' => 'cerita-menunggu-moderasi-helper',
+            'content' => str_repeat('Kisah kuliner menunggu moderasi dari Helper Bali Culinary Guide. ', 3),
+            'approval_status' => 'pending',
+        ]);
+        $this->actingAs($helper)->patch("/admin/stories/{$pendingStoryForHelper->id}/approve")->assertRedirect();
+        $this->assertSame('approved', $pendingStoryForHelper->fresh()->approval_status);
+
+        // Scenario 14: Admin retains full authority & cannot accidentally access Contributor-only dashboard
+        $this->actingAs($admin)->get('/admin')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/users')->assertStatus(200)->assertSee('Contributor');
+        $this->actingAs($admin)->get('/foods')->assertStatus(200);
+        $this->actingAs($admin)->get('/contributor/dashboard')->assertStatus(403);
+
+        // Scenario 15: Dedicated Contributor Dashboard & strict visit analytics isolation
+        $today = now()->toDateString();
+        $fifteenDaysAgo = now()->subDays(15)->toDateString();
+
+        // Visits on Contributor A's published content: 2 today on food/recipe, 1 today on story, 1 fifteen days ago on story
+        SiteVisit::create(['visit_date' => $today, 'path' => '/food-detail/sate-lilit-kontributor-a']);
+        SiteVisit::create(['visit_date' => $today, 'path' => '/recipes/'.$recipeAApproved->id]);
+        SiteVisit::create(['visit_date' => $today, 'path' => '/stories/cerita-sate-lilit-kontributor-a']);
+        SiteVisit::create(['visit_date' => $fifteenDaysAgo, 'path' => '/stories/cerita-sate-lilit-kontributor-a']);
+        // Visits on Contributor B's content & general pages (MUST be excluded from Contributor A!)
+        SiteVisit::create(['visit_date' => $today, 'path' => '/food-detail/lawar-rahasia-kontributor-b']);
+        SiteVisit::create(['visit_date' => $today, 'path' => '/stories/cerita-publik-kontributor-b']);
+        SiteVisit::create(['visit_date' => $today, 'path' => '/']);
+
+        $dash7d = $this->actingAs($contributorA)
+            ->get('/contributor/dashboard?range=7d')
+            ->assertStatus(200)
+            ->assertSee('Dasbor Contributor, Calon Contributor A!')
+            ->assertSee('Total Resep Dikirim')
+            ->assertSee('Total Cerita Dikirim')
+            ->assertSee('Resep Disetujui')
+            ->assertSee('Cerita Disetujui')
+            ->assertSee('Statistik Kunjungan Konten Saya')
+            ->assertSee('Resep Sate Lilit Kontributor A')
+            ->assertSee('Tambahkan detail waktu marinasi.')
+            ->assertDontSee('Resep Rahasia Kontributor B')
+            ->assertDontSee('User Management')
+            ->assertDontSee('Food Management')
+            ->assertDontSee('Persetujuan Resep');
+
+        $chart7d = $dash7d->viewData('visitChart');
+        $this->assertSame(2, $chart7d['total_food_visits']);
+        $this->assertSame(1, $chart7d['total_story_visits']);
+        $this->assertSame(3, $chart7d['total_visits']);
+
+        $dash30d = $this->actingAs($contributorA)
+            ->get('/contributor/dashboard?range=30d')
+            ->assertStatus(200);
+        $chart30d = $dash30d->viewData('visitChart');
+        $this->assertSame(2, $chart30d['total_food_visits']);
+        $this->assertSame(2, $chart30d['total_story_visits']);
+        $this->assertSame(4, $chart30d['total_visits']);
+
+        // Scenario 16: Existing User features (favorites, reviews, activity, profile) still work for Contributor & User
+        $this->actingAs($contributorA)->post("/favorites/toggle/{$foodA->slug}")->assertRedirect();
+        $this->actingAs($contributorA)->get('/my-activity?tab=favorites')->assertStatus(200)->assertSee('Sate Lilit Kontributor A');
+        $this->actingAs($contributorA)->get('/account')->assertStatus(200)->assertSee('Dasbor Saya')->assertSee(route('contributor.dashboard'), false);
+        $this->actingAs($applicantRejected)->get('/account')->assertStatus(200)->assertSee('Ajukan Jadi Contributor');
     }
 }
