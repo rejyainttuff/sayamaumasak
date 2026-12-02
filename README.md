@@ -14,7 +14,7 @@
 
 Bali Culinary Guide merupakan website yang mengenalkan kuliner tradisional Bali melalui informasi makanan, resep, dan cerita kuliner. Di sini, pengunjung bisa menjelajahi berbagai hidangan dari daerah-daerah di Bali, melihat bahan dan cara memasaknya, serta mengetahui cerita di balik setiap makanan.
 
-Pengguna juga bisa ikut berkontribusi di website ini. Pengguna yang sudah mendapat izin atau role helper dapat mengirim resep, sedangkan helper dengan level tertentu bisa mengirim cerita kuliner. Sebelum ditampilkan untuk umum, setiap kiriman akan diperiksa terlebih dahulu oleh admin.
+Pengguna juga bisa ikut berkontribusi di website ini. Pengguna dengan role `contributor` (serta `helper` dan `admin`) dapat mengirim resep, dan dapat mengirim cerita kuliner setelah mencapai level tertentu. Sebelum ditampilkan untuk umum, setiap kiriman akan diperiksa terlebih dahulu oleh Helper atau Admin.
 
 Website ini dibuat sebagai tempat untuk mencari informasi dan mengenal lebih jauh kuliner Bali. **!! BALI CULINARY GUIDE BUKAN WEBSITE UNTUK MEMESAN MAKANAN ATAU LAYANAN PENGIRIMAN !!**
 
@@ -52,7 +52,7 @@ Pengguna yang sudah login bisa memberi rating 1–5 bintang dan menulis komentar
 
 ### Mengirim resep dan cerita
 
-Pengguna yang sudah mendapat izin Contributor bisa mengirim resep kuliner Bali. Form resep berisi informasi hidangan, waktu persiapan dan memasak, jumlah porsi, tingkat kesulitan, bahan-bahan, serta langkah memasak. Resep bisa disimpan sebagai draft terlebih dahulu atau langsung dikirim untuk ditinjau.
+Pengguna dengan role `contributor` (serta `helper` dan `admin`) bisa mengirim resep kuliner Bali. Form resep berisi informasi hidangan, waktu persiapan dan memasak, jumlah porsi, tingkat kesulitan, bahan-bahan, serta langkah memasak. Resep bisa disimpan sebagai draft terlebih dahulu atau langsung dikirim untuk ditinjau.
 
 Ada persyaratan level khusus untuk mengirim cerita kuliner. Cerita yang dikirim bisa berisi judul, tulisan, foto utama, tautan video, dan beberapa foto pendukung.
 
@@ -60,55 +60,62 @@ Kiriman yang masih dalam proses peninjauan belum akan ditampilkan untuk umum. Pe
 
 ## Jenis Akun dan Hak Akses
 
-Bali Culinary Guide memiliki tiga role utama, yaitu `user`, `helper`, dan `admin`. Sementara itu, Guest adalah pengunjung yang belum login. **Contributor bukan role tambahan**, melainkan izin khusus yang diberikan kepada akun `user` agar bisa mengirim resep.
+Bali Culinary Guide memiliki lima tingkat akses dengan empat role akun terdaftar (`user`, `contributor`, `helper`, dan `admin`), ditambah `Guest` untuk pengunjung yang belum login. Hirarki hak aksesnya adalah: **Guest -> User -> Contributor -> Helper -> Admin**.
 
 | Jenis akun | Akses utama |
 |---|---|
 | Guest | Melihat halaman dan konten publik. Fitur yang membutuhkan akun akan meminta pengguna login atau mendaftar. |
-| User | Mengelola profil, favorit, ulasan, aktivitas, dan mengajukan izin Contributor. |
-| Contributor | User yang sudah mendapat izin mengirim resep dan melihat status kirimannya. Akses mengirim cerita terbuka mulai Level 3. |
-| Helper | Meninjau pengajuan resep dan cerita yang menunggu, serta menggunakan Dasbor Saya khusus Helper. |
-| Admin | Mengelola pengguna, katalog makanan, permohonan Contributor, konten, dan dashboard administrasi. |
+| User | Mengelola profil, favorit, ulasan, aktivitas saya, dan mengajukan permohonan menjadi Contributor. |
+| Contributor | Role khusus pembuat konten yang mewarisi fitur User, dapat mengirim resep, mengirim cerita kuliner mulai Level 3, mengelola kiriman miliknya sendiri, serta mengakses **Dasbor Contributor** pribadi. Tidak dapat melakukan moderasi atau mengakses halaman Helper/Admin. |
+| Helper | Moderator konten yang dapat meninjau, menyetujui, atau menolak pengajuan resep, cerita kuliner, dan permohonan Contributor yang berstatus menunggu, mengirim konten sendiri, serta mengakses **Dasbor Helper** khusus. Tidak dapat mengakses manajemen pengguna, katalog makanan, atau pengaturan khusus Admin. |
+| Admin | Pengelola penuh website: dashboard statistik global, persetujuan/penolakan resep dan cerita, peninjauan permohonan Contributor, pengelolaan akun dan role pengguna (`user`, `contributor`, `helper`, `admin`), serta manajemen katalog makanan. |
 
-### Sistem Contributor dan level
+### Pengajuan Contributor, Dasbor Contributor, dan Sistem Level
 
-Pengguna bisa mendapat izin mengirim resep setelah permohonan Contributor disetujui oleh Admin. Persetujuan ini tidak mengubah role akun. Pengguna tetap memiliki role `user`, tetapi mendapat izin tambahan untuk mengirim resep.
+Pengguna `user` dapat mengajukan diri menjadi `contributor` melalui halaman pengajuan Contributor. Permohonan dapat ditinjau, disetujui, atau ditolak oleh **Helper** maupun **Admin**:
+
+- Jika disetujui, role akun pemohon berubah menjadi `contributor` (tidak pernah diberikan role `helper` atau `admin`).
+- Jika ditolak, alasan penolakan disimpan dan ditampilkan kepada pemohon, sementara akun tetap berstatus `user`.
+- Sistem mencegah pengiriman permohonan `pending` ganda dari akun yang sama.
+
+Setelah menjadi `contributor`, pengguna memiliki akses ke **Dasbor Saya** khusus Contributor (`/contributor/dashboard`) yang terpisah dari Dasbor Helper dan Admin. Di dalamnya tersedia:
+
+- Ringkasan kontribusi pribadi: **Total Resep Dikirim**, **Total Cerita Dikirim**, **Resep Disetujui**, dan **Cerita Disetujui**.
+- Grafik garis **Statistik Kunjungan Konten Saya** dengan filter 7 dan 30 hari, yang hanya menghitung kunjungan pada resep dan cerita terbit milik Contributor tersebut.
+- Daftar **Kiriman Saya** (eksklusif milik sendiri) lengkap dengan jenis konten, tanggal kirim, status persetujuan, dan alasan penolakan jika ada.
+- **Akses Cepat** ke Kiriman Saya, Kirim Resep, Kirim Cerita, Aktivitas Saya, dan Edit Profil.
 
 Level Contributor akan meningkat berdasarkan aktivitas membaca dan bonus dari resep yang disetujui:
 
 - Waktu membaca pengguna dicatat melalui sistem heartbeat saat mereka sedang membaca konten.
 - Total waktu membaca tersebut digunakan untuk menghitung perkembangan level.
 - Resep yang disetujui memberikan bonus **5 level** kepada pemilik resep. Bonus dicatat agar tidak diberikan berulang untuk resep yang sama.
-- Pengguna yang sudah mencapai Level 3 atau lebih bisa mengirim cerita kuliner lengkap.
+- Pengguna `contributor` atau `helper` yang sudah mencapai Level 3 atau lebih bisa mengirim cerita kuliner lengkap.
 
 Sistem pencatatan waktu membaca memiliki batas untuk setiap sesi dan akan divalidasi oleh server. Dengan begitu, waktu membaca tidak bisa ditambah begitu saja dengan mengirim angka secara bebas.
 
 ### Helper
 
-Helper bertugas membantu memeriksa konten, tetapi tidak memiliki semua akses yang dimiliki Admin.
+Helper berada di atas Contributor sebagai moderator konten, tetapi tidak memiliki akses administrasi penuh seperti Admin.
 
-Pada Dasbor Helper, terdapat informasi seperti:
+Pada **Dasbor Helper** (`/helper/dashboard`), terdapat informasi dan akses berikut:
 
-- Jumlah pengajuan yang menunggu peninjauan.
-- Jumlah resep yang disetujui.
-- Jumlah resep yang ditolak.
+- Jumlah pengajuan yang menunggu peninjauan (resep, cerita, dan permohonan Contributor).
+- Jumlah resep yang disetujui dan ditolak.
 - Jumlah kiriman milik Helper.
-- Grafik kunjungan konten milik Helper untuk rentang 7 atau 30 hari.
-- Aktivitas terbaru dan akses cepat ke halaman moderasi.
+- Grafik kunjungan konten terbit milik Helper untuk rentang 7 atau 30 hari.
+- Aktivitas terbaru dan akses cepat ke **Persetujuan Resep**, **Manajemen Cerita**, **Pengajuan Contributor**, dan **Kiriman Saya**.
 
-Grafik kunjungan memisahkan jumlah kunjungan pada konten makanan/resep dan cerita. Data yang ditampilkan hanya berasal dari konten yang diterbitkan oleh Helper tersebut, bukan dari seluruh kunjungan website.
-
-Helper bisa memeriksa kiriman yang masih menunggu peninjauan. Namun, pengelolaan pengguna, permohonan Contributor, dan fitur administrasi lainnya tetap menjadi akses khusus Admin.
+Helper dapat meninjau, menyetujui, atau menolak pengajuan resep, cerita kuliner, dan permohonan Contributor yang berstatus menunggu, serta mengedit resep saat moderasi. Namun, pengelolaan akun/role pengguna, manajemen katalog makanan, dan fitur khusus Admin tetap hanya dapat diakses oleh Admin.
 
 ### Admin
 
-Admin memiliki akses utama untuk mengelola website, di antaranya:
+Admin memiliki akses penuh untuk mengelola website melalui **Admin Dashboard** (`/admin`), di antaranya:
 
-- Dashboard statistik website.
-- Persetujuan dan penolakan resep.
-- Persetujuan dan penolakan cerita kuliner.
+- Dashboard statistik global website.
+- Persetujuan, penolakan, dan pengelolaan penuh resep serta cerita kuliner.
 - Peninjauan permohonan Contributor.
-- Pengelolaan akun dan role pengguna.
+- Pengelolaan akun dan role pengguna (`user`, `contributor`, `helper`, `admin`).
 - Pengelolaan katalog makanan dan kategori.
 
 ## Teknologi yang Digunakan
